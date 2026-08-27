@@ -1,0 +1,16 @@
+<module>
+  <inherits name="com.google.gwt.user.User"/>
+  <inherits name="org.treblereel.gwt.json.Mapper"/>
+  <source path="annotations"/>
+  <source path="array"/>
+  <source path="boxed"/>
+  <source path="chainedsetters"/>
+  <source path="collections"/>
+  <source path="cornercases"/>
+  <source path="enums"/>
+  <source path="inner"/>
+  <source path="pojos"/>
+  <source path="primitives"/>
+  <source path="subtype"/>
+  <source path="transitive"/>
+</module>
