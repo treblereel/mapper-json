@@ -1,5 +1,5 @@
 [![GitHub license](https://img.shields.io/github/license/treblereel/mapper-json)](https://github.com/treblereel/mapper-json/blob/main/LICENSE)
-![Sonatype Nexus (Releases)](https://img.shields.io/nexus/r/org.treblereel.gwt.json.mapper/processor?server=https%3A%2F%2Foss.sonatype.org&style=plastic)
+[![Maven Central](https://img.shields.io/maven-central/v/org.treblereel.gwt.json.mapper/processor)](https://central.sonatype.com/artifact/org.treblereel.gwt.json.mapper/processor)
 ![Gitter](https://img.shields.io/gitter/room/vertispan/j2cl)
 [![Java CI with Maven](https://github.com/treblereel/mapper-xml/actions/workflows/maven.yml/badge.svg)](https://github.com/treblereel/mapper-json/actions/workflows/maven.yml)
 
