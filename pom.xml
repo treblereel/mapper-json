@@ -7,12 +7,14 @@
     <groupId>org.treblereel.gwt.json.mapper</groupId>
     <artifactId>mapper-parent</artifactId>
     <packaging>pom</packaging>
-    <version>0.10</version>
+    <version>0.12</version>
     <modules>
         <module>json-impl</module>
         <module>common</module>
         <module>processor</module>
         <module>tests</module>
+        <module>tests-j2cl</module>
+        <module>tests-gwt2</module>
         <module>schema</module>
     </modules>
 
@@ -76,7 +78,7 @@
 
         <!-- J2CL deps -->
         <jakarta4g.version>0.7</jakarta4g.version>
-        <j2cl.platform.version>20260527-1</j2cl.platform.version>
+        <j2cl.platform.version>20261107-1</j2cl.platform.version>
 
     </properties>
 

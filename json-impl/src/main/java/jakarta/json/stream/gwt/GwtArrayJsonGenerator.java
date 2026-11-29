@@ -43,7 +43,7 @@ public class GwtArrayJsonGenerator extends JsonGeneratorDecorator implements Jso
     return new JsonGeneratorDecorator(builder, ctx) {
       @Override
       public JsonGenerator writeEnd() {
-        array.push(builder.build().asJsonObject());
+        array.push(((JsonObjectImpl) builder.build()).__holder__);
         return this;
       }
     };
@@ -121,7 +121,13 @@ public class GwtArrayJsonGenerator extends JsonGeneratorDecorator implements Jso
 
   @Override
   public JsonGenerator write(JsonValue value) {
-    array.push(value.asJsonObject());
+    if (value instanceof JsonObjectImpl) {
+      array.push(((JsonObjectImpl) value).__holder__);
+    } else if (value instanceof JsonArrayImpl) {
+      array.push(((JsonArrayImpl) value).array);
+    } else {
+      array.push(value);
+    }
     return this;
   }
 
@@ -181,7 +187,13 @@ public class GwtArrayJsonGenerator extends JsonGeneratorDecorator implements Jso
 
   @Override
   public JsonArrayBuilder add(JsonValue value) {
-    array.push(value);
+    if (value instanceof JsonObjectImpl) {
+      array.push(((JsonObjectImpl) value).__holder__);
+    } else if (value instanceof JsonArrayImpl) {
+      array.push(((JsonArrayImpl) value).array);
+    } else {
+      array.push(value);
+    }
     return this;
   }
 
@@ -235,7 +247,7 @@ public class GwtArrayJsonGenerator extends JsonGeneratorDecorator implements Jso
 
   @Override
   public JsonArrayBuilder add(JsonObjectBuilder builder) {
-    array.push(builder.build());
+    array.push(((JsonObjectImpl) builder.build()).__holder__);
     return this;
   }
 

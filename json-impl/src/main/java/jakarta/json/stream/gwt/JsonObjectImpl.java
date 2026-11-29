@@ -18,7 +18,7 @@ package jakarta.json.stream.gwt;
 
 import elemental2.core.Global;
 import elemental2.core.JsArray;
-import elemental2.core.Reflect;
+import elemental2.core.JsObject;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonNumber;
 import jakarta.json.JsonNumberImpl;
@@ -48,8 +48,8 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public JsonArray getJsonArray(String name) {
-    if (Reflect.has(__holder__, name)) {
-      JsArray array = Js.uncheckedCast(Reflect.get(__holder__, name));
+    if (Js.asPropertyMap(__holder__).has(name)) {
+      JsArray array = Js.uncheckedCast(Js.asPropertyMap(__holder__).get(name));
       return new JsonArrayImpl(array);
     }
     return null;
@@ -57,15 +57,15 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public JsonObject getJsonObject(String name) {
-    if (Reflect.has(__holder__, name)) {
-      return new JsonObjectImpl(Reflect.get(__holder__, name));
+    if (Js.asPropertyMap(__holder__).has(name)) {
+      return new JsonObjectImpl(Js.asPropertyMap(__holder__).get(name));
     }
     return null;
   }
 
   @Override
   public JsonNumber getJsonNumber(String name) {
-    if (Reflect.has(__holder__, name)) {
+    if (Js.asPropertyMap(__holder__).has(name)) {
       return new JsonNumberImpl(Js.asPropertyMap(__holder__).get(name));
     }
     return null;
@@ -73,7 +73,7 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public JsonString getJsonString(String name) {
-    if (Reflect.has(__holder__, name)) {
+    if (Js.asPropertyMap(__holder__).has(name)) {
       return new JsonStringImpl(Js.asPropertyMap(__holder__).get(name).toString());
     }
     return null;
@@ -81,7 +81,7 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public String getString(String name) {
-    if (Reflect.has(__holder__, name)) {
+    if (Js.asPropertyMap(__holder__).has(name)) {
       return Js.asPropertyMap(__holder__).get(name).toString();
     }
     return null;
@@ -89,7 +89,7 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public String getString(String name, String defaultValue) {
-    if (Reflect.has(__holder__, name)) {
+    if (Js.asPropertyMap(__holder__).has(name)) {
       return Js.asPropertyMap(__holder__).get(name).toString();
     }
     return defaultValue;
@@ -97,7 +97,7 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public int getInt(String name) {
-    if (Reflect.has(__holder__, name)) {
+    if (Js.asPropertyMap(__holder__).has(name)) {
       return Integer.valueOf(Js.asPropertyMap(__holder__).get(name).toString());
     }
     return 0;
@@ -110,7 +110,7 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public boolean getBoolean(String name) {
-    if (Reflect.has(__holder__, name)) {
+    if (Js.asPropertyMap(__holder__).has(name)) {
       return Boolean.valueOf(Js.asPropertyMap(__holder__).get(name).toString());
     }
     return false;
@@ -202,8 +202,7 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public Set<String> keySet() {
-    return Reflect.ownKeys(__holder__).asList().stream()
-        .map(Reflect.OwnKeysArrayUnionType::asString)
+    return JsObject.keys(Js.uncheckedCast(__holder__)).asList().stream()
         .collect(Collectors.toSet());
   }
 

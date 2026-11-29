@@ -35,6 +35,8 @@ public class JsonObjectBuilderImpl implements JsonObjectBuilder {
   public JsonObjectBuilder add(String name, JsonValue value) {
     if (value instanceof JsonArrayImpl) {
       object.set(name, ((JsonArrayImpl) value).array);
+    } else if (value instanceof JsonObjectImpl) {
+      object.set(name, ((JsonObjectImpl) value).__holder__);
     } else {
       object.set(name, value);
     }

@@ -6,7 +6,7 @@
 
     <artifactId>j2cl-tests</artifactId>
     <groupId>org.treblereel.gwt.json.mapper</groupId>
-    <version>0.10</version>
+    <version>0.12</version>
 
     <name>J2CL tests</name>
     <description>JSON marshallers</description>
@@ -39,7 +39,7 @@
 
         <maven.compiler.plugin.version>3.8.1</maven.compiler.plugin.version>
         <maven.surfire.plugin>3.0.0-M1</maven.surfire.plugin>
-        <j2cl.platform.version>20251001-1</j2cl.platform.version>
+        <j2cl.platform.version>20261107-1</j2cl.platform.version>
     </properties>
 
     <dependencies>
@@ -62,17 +62,17 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>org.kie.j2cl.tools</groupId>
+            <groupId>org.treblereel.j2cl</groupId>
             <artifactId>junit-annotations</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.kie.j2cl.tools</groupId>
+            <groupId>org.treblereel.j2cl</groupId>
             <artifactId>gwttestcase-emul</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.kie.j2cl.tools</groupId>
+            <groupId>org.treblereel.j2cl</groupId>
             <artifactId>junit-emul</artifactId>
             <scope>test</scope>
         </dependency>
