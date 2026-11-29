@@ -5,7 +5,7 @@
     <parent>
         <artifactId>mapper-parent</artifactId>
         <groupId>org.treblereel.gwt.json.mapper</groupId>
-        <version>0.11</version>
+        <version>0.12</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -16,7 +16,21 @@
     <properties>
         <maven.install.skip>true</maven.install.skip>
         <maven.deploy.skip>true</maven.deploy.skip>
+
+        <j2cl.platform.version>20261107-1</j2cl.platform.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.treblereel.j2cl.platform</groupId>
+                <artifactId>bom</artifactId>
+                <version>${j2cl.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -25,25 +39,16 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>org.kie.j2cl.tools</groupId>
+            <groupId>org.treblereel.j2cl</groupId>
             <artifactId>junit-annotations</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.kie.j2cl.tools</groupId>
-            <artifactId>junit-processor</artifactId>
-            <version>v${j2cl.platform.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.kie.j2cl.tools</groupId>
-            <artifactId>gwttestcase-emul</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.kie.j2cl.tools</groupId>
+            <groupId>org.treblereel.j2cl</groupId>
             <artifactId>junit-emul</artifactId>
-            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.treblereel.j2cl</groupId>
+            <artifactId>gwttestcase-emul</artifactId>
         </dependency>
     </dependencies>
 
@@ -66,9 +71,9 @@
                 </configuration>
             </plugin>
             <plugin>
-                <groupId>org.kie.j2cl.tools</groupId>
+                <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.23.9</version>
+                <version>0.24.3</version>
                 <configuration>
                     <compilationLevel>ADVANCED</compilationLevel>
                     <annotationProcessorMode>IGNORE_MAVEN</annotationProcessorMode>
