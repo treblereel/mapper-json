@@ -16,6 +16,9 @@
 package org.treblereel.gwt.json.mapper.apt.context;
 
 import com.google.auto.common.MoreTypes;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -43,7 +46,17 @@ public class GenerationContext {
 
   private final FieldDefinitionFactory fieldDefinitionFactory;
 
+  private final String generationDate;
+
   public GenerationContext(RoundEnvironment roundEnvironment, ProcessingEnvironment processingEnv) {
+    this(roundEnvironment, processingEnv, now());
+  }
+
+  public GenerationContext(
+      RoundEnvironment roundEnvironment,
+      ProcessingEnvironment processingEnv,
+      String generationDate) {
+    this.generationDate = generationDate;
     this.processingEnv = processingEnv;
     this.roundEnvironment = roundEnvironment;
     this.typeRegistry = new TypeRegistry(this);
@@ -82,5 +95,16 @@ public class GenerationContext {
 
   public FieldDefinitionFactory getFieldDefinitionFactory() {
     return fieldDefinitionFactory;
+  }
+
+  /** ISO-8601 time of the compilation, written to {@code @Generated(date = ...)}. */
+  public String getGenerationDate() {
+    return generationDate;
+  }
+
+  public static String now() {
+    return OffsetDateTime.now()
+        .truncatedTo(ChronoUnit.SECONDS)
+        .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
   }
 }
