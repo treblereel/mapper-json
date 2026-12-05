@@ -37,8 +37,9 @@ import com.github.javaparser.ast.stmt.Statement;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.github.javaparser.ast.type.PrimitiveType;
 import com.github.javaparser.ast.type.UnknownType;
-import com.google.auto.common.MoreTypes;
 import jakarta.json.bind.annotation.JsonbProperty;
+import jakarta.json.bind.annotation.JsonbTypeDeserializer;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import javax.lang.model.element.ElementKind;
@@ -49,7 +50,6 @@ import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
 import org.treblereel.gwt.json.mapper.apt.definition.BeanDefinition;
-import org.treblereel.gwt.json.mapper.apt.definition.EnumBeanFieldDefinition;
 import org.treblereel.gwt.json.mapper.apt.definition.FieldDefinition;
 import org.treblereel.gwt.json.mapper.apt.definition.FieldDefinitionFactory;
 import org.treblereel.gwt.json.mapper.apt.definition.PropertyDefinition;
@@ -126,17 +126,18 @@ public class DeserializerGenerator extends AbstractGenerator {
   private void initCreatorBean(BeanDefinition type) {
     ExecutableElement creator = type.getJsonbCreator();
     Set<String> creatorParamNames = type.getCreatorParameterNames();
+    Map<String, PropertyDefinition> properties = new LinkedHashMap<>();
+    type.getPropertyDefinitionsAsStream().forEach(prop -> properties.put(prop.getName(), prop));
 
     for (VariableElement param : creator.getParameters()) {
-      JsonbProperty prop = param.getAnnotation(JsonbProperty.class);
-      String paramName =
-          (prop != null && !prop.value().isEmpty())
-              ? prop.value()
-              : param.getSimpleName().toString();
-      addCreatorParam(paramName, param.asType(), constructor.getBody());
+      PropertyDefinition paramDefinition = new PropertyDefinition(param, context);
+      addCreatorParam(
+          paramDefinition.getName(),
+          getCreatorParamDeserExpr(paramDefinition, properties.get(paramDefinition.getName())),
+          constructor.getBody());
     }
 
-    type.getPropertyDefinitionsAsStream()
+    properties.values().stream()
         .filter(prop -> !creatorParamNames.contains(prop.getName()))
         .forEach(
             propertyDefinition -> {
@@ -151,13 +152,11 @@ public class DeserializerGenerator extends AbstractGenerator {
     addCreateInstance(declaration, type, creator);
   }
 
-  private void addCreatorParam(String paramName, TypeMirror paramType, BlockStmt body) {
+  private void addCreatorParam(String paramName, Expression deserExpr, BlockStmt body) {
     LambdaExpr lambda = new LambdaExpr();
     lambda.setEnclosingParameters(true);
     lambda.getParameters().add(new Parameter().setType(new UnknownType()).setName("jsonObject"));
     lambda.getParameters().add(new Parameter().setType(new UnknownType()).setName("ctx"));
-
-    Expression deserExpr = getCreatorParamDeserExpr(paramName, paramType);
     lambda.setBody(new ExpressionStmt(deserExpr));
 
     body.addStatement(
@@ -166,39 +165,20 @@ public class DeserializerGenerator extends AbstractGenerator {
             .addArgument(lambda));
   }
 
-  private Expression getCreatorParamDeserExpr(String paramName, TypeMirror paramType) {
-    TypeMirror erasedType = context.getProcessingEnv().getTypeUtils().erasure(paramType);
-
-    if (context.getTypeUtils().isSimpleType(erasedType)) {
-      TypeElement deser = context.getTypeRegistry().getDeserializer(paramType);
-      return new MethodCallExpr(
-              new ObjectCreationExpr().setType(deser.getQualifiedName().toString()), "deserialize")
-          .addArgument(
-              new MethodCallExpr(new NameExpr("jsonObject"), "get")
-                  .addArgument(new StringLiteralExpr(paramName)))
-          .addArgument(new NameExpr("ctx"));
-    } else if (MoreTypes.asElement(erasedType).getKind().equals(ElementKind.ENUM)) {
-      FieldDefinition fieldDef = fieldDefinitionFactory.getFieldDefinition(paramType);
-      Expression enumDeser = ((EnumBeanFieldDefinition) fieldDef).getDeserializerCreationExpr(cu);
-      return new CastExpr()
-          .setType(new ClassOrInterfaceType().setName(paramType.toString()))
-          .setExpression(
-              new MethodCallExpr(enumDeser, "deserialize")
-                  .addArgument(
-                      new MethodCallExpr(new NameExpr("jsonObject"), "getJsonString")
-                          .addArgument(new StringLiteralExpr(paramName)))
-                  .addArgument(new NameExpr("ctx")));
-    } else {
-      String deser =
-          context
-              .getTypeUtils()
-              .getJsonDeserializerImplQualifiedName(MoreTypes.asTypeElement(paramType), cu);
-      return new MethodCallExpr(new ObjectCreationExpr().setType(deser), "deserialize")
-          .addArgument(
-              new MethodCallExpr(new NameExpr("jsonObject"), "getJsonObject")
-                  .addArgument(new StringLiteralExpr(paramName)))
-          .addArgument(new NameExpr("ctx"));
+  /**
+   * A creator parameter is read exactly like a property of the same type, so collections, arrays,
+   * polymorphic types and custom deserializers are supported as well. If the bean has a field
+   * mapped to the same JSON name and of the same type, its annotations (e.g.
+   * {@code @JsonbTypeDeserializer}) are honoured unless the parameter declares its own.
+   */
+  private Expression getCreatorParamDeserExpr(PropertyDefinition param, PropertyDefinition field) {
+    PropertyDefinition source = param;
+    if (field != null
+        && context.getProcessingEnv().getTypeUtils().isSameType(field.getType(), param.getType())
+        && param.getVariableElement().getAnnotation(JsonbTypeDeserializer.class) == null) {
+      source = field;
     }
+    return fieldDefinitionFactory.getFieldDefinition(source).getValueDeserializer(source, cu);
   }
 
   private void addCreateInstance(

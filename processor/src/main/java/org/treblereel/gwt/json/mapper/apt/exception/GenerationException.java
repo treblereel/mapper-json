@@ -20,9 +20,12 @@
 
 package org.treblereel.gwt.json.mapper.apt.exception;
 
+import javax.lang.model.element.Element;
+
 public class GenerationException extends RuntimeException {
   private static final long serialVersionUID = 1L;
   private String additionalFailureInfo = "";
+  private transient Element element;
 
   public GenerationException() {}
 
@@ -36,6 +39,16 @@ public class GenerationException extends RuntimeException {
 
   public GenerationException(String message, Throwable cause) {
     super(message, cause);
+  }
+
+  public GenerationException(String msg, Element element) {
+    super(msg);
+    this.element = element;
+  }
+
+  /** The element the error should be reported at, may be null. */
+  public Element getElement() {
+    return element;
   }
 
   public void appendFailureInfo(String info) {

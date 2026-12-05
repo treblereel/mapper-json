@@ -57,7 +57,7 @@ public class JsonbTypeSerFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
     JsonbTypeDeserializer jsonbTypeDeserializer =
         field.getVariableElement().getAnnotation(JsonbTypeDeserializer.class) != null
             ? field.getVariableElement().getAnnotation(JsonbTypeDeserializer.class)
@@ -66,14 +66,11 @@ public class JsonbTypeSerFieldDefinition extends FieldDefinition {
       jsonbTypeDeserializer.value();
     } catch (MirroredTypeException e) {
       Expression deserializerCreationExpr = getFieldDeserializerCreationExpr(field, cu);
-      return new ExpressionStmt(
-          new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-              .addArgument(
-                  new MethodCallExpr(deserializerCreationExpr, "deserialize")
-                      .addArgument(
-                          new MethodCallExpr(new NameExpr("jsonObject"), "get")
-                              .addArgument(new StringLiteralExpr(field.getName())))
-                      .addArgument(new NameExpr("ctx"))));
+      return new MethodCallExpr(deserializerCreationExpr, "deserialize")
+          .addArgument(
+              new MethodCallExpr(new NameExpr("jsonObject"), "get")
+                  .addArgument(new StringLiteralExpr(field.getName())))
+          .addArgument(new NameExpr("ctx"));
     }
     throw new GenerationException("Expected MirroredTypeException for @JsonbTypeDeserializer");
   }

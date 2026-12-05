@@ -39,13 +39,17 @@ public class GWTJsonGenerator extends JsonGeneratorDecorator {
 
   @Override
   public JsonGenerator write(String name, BigInteger value) {
-    builder.add(name, value);
+    if (value != null) {
+      builder.add(name, value);
+    }
     return this;
   }
 
   @Override
   public JsonGenerator write(String name, BigDecimal value) {
-    builder.add(name, value);
+    if (value != null) {
+      builder.add(name, value);
+    }
     return this;
   }
 

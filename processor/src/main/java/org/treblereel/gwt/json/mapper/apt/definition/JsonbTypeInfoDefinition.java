@@ -17,6 +17,7 @@
 package org.treblereel.gwt.json.mapper.apt.definition;
 
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
@@ -29,7 +30,7 @@ import com.github.javaparser.ast.type.UnknownType;
 import com.google.auto.common.MoreTypes;
 import jakarta.json.bind.annotation.JsonbSubtype;
 import jakarta.json.bind.annotation.JsonbTypeInfo;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.lang.model.type.MirroredTypeException;
 import javax.lang.model.type.TypeMirror;
@@ -40,7 +41,7 @@ import org.treblereel.gwt.json.mapper.internal.serializer.JsonbSubtypeSerializer
 
 public class JsonbTypeInfoDefinition extends FieldDefinition {
 
-  private final Map<String, TypeMirror> types = new HashMap<>();
+  private final Map<String, TypeMirror> types = new LinkedHashMap<>();
 
   private final String typeFieldName;
 
@@ -54,17 +55,14 @@ public class JsonbTypeInfoDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
     ObjectCreationExpr deserializerCreationExpr = getDeserializerCreationExpr(field.getType(), cu);
 
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new MethodCallExpr(deserializerCreationExpr, "deserialize")
-                    .addArgument(
-                        new MethodCallExpr(new NameExpr("jsonObject"), "getJsonObject")
-                            .addArgument(new StringLiteralExpr(field.getName())))
-                    .addArgument(new NameExpr("ctx"))));
+    return new MethodCallExpr(deserializerCreationExpr, "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "getJsonObject")
+                .addArgument(new StringLiteralExpr(field.getName())))
+        .addArgument(new NameExpr("ctx"));
   }
 
   @Override
@@ -102,14 +100,10 @@ public class JsonbTypeInfoDefinition extends FieldDefinition {
           info.addArgument(new StringLiteralExpr(alias));
           info.addArgument(new FieldAccessExpr(new NameExpr(mirror.toString()), "class"));
           info.addArgument(
-              new ObjectCreationExpr()
-                  .setType(
-                      new ClassOrInterfaceType()
-                          .setName(
-                              context
-                                  .getTypeUtils()
-                                  .getJsonSerializerImplQualifiedName(
-                                      MoreTypes.asTypeElement(mirror)))));
+              instanceOf(
+                  context
+                      .getTypeUtils()
+                      .getJsonSerializerImplQualifiedName(MoreTypes.asTypeElement(mirror))));
           serializerCreationExpr.addArgument(info);
         });
     return serializerCreationExpr;
@@ -142,14 +136,10 @@ public class JsonbTypeInfoDefinition extends FieldDefinition {
           pairCreationExpr.setType(new ClassOrInterfaceType().setName("Pair"));
           pairCreationExpr.addArgument(new StringLiteralExpr(alias));
           pairCreationExpr.addArgument(
-              new ObjectCreationExpr()
-                  .setType(
-                      new ClassOrInterfaceType()
-                          .setName(
-                              context
-                                  .getTypeUtils()
-                                  .getJsonDeserializerImplQualifiedName(
-                                      MoreTypes.asTypeElement(ser), cu))));
+              instanceOf(
+                  context
+                      .getTypeUtils()
+                      .getJsonDeserializerImplQualifiedName(MoreTypes.asTypeElement(ser), cu)));
           deserializerCreationExpr.addArgument(pairCreationExpr);
         });
     return deserializerCreationExpr;

@@ -17,9 +17,9 @@
 package org.treblereel.gwt.json.mapper.apt.definition;
 
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
-import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.Statement;
@@ -33,21 +33,18 @@ public class DefaultBeanFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
     TypeMirror type = field.getType();
     String deser =
         context
             .getTypeUtils()
             .getJsonDeserializerImplQualifiedName(MoreTypes.asTypeElement(type), cu);
 
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new MethodCallExpr(new ObjectCreationExpr().setType(deser), "deserialize")
-                    .addArgument(
-                        new MethodCallExpr(new NameExpr("jsonObject"), "getJsonObject")
-                            .addArgument(new StringLiteralExpr(field.getName())))
-                    .addArgument(new NameExpr("ctx"))));
+    return new MethodCallExpr(instanceOf(deser), "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "getJsonObject")
+                .addArgument(new StringLiteralExpr(field.getName())))
+        .addArgument(new NameExpr("ctx"));
   }
 
   @Override
@@ -57,7 +54,7 @@ public class DefaultBeanFieldDefinition extends FieldDefinition {
         context.getTypeUtils().getJsonSerializerImplQualifiedName(MoreTypes.asTypeElement(type));
 
     return new ExpressionStmt(
-        new MethodCallExpr(new ObjectCreationExpr().setType(ser), "serialize")
+        new MethodCallExpr(instanceOf(ser), "serialize")
             .addArgument(
                 new MethodCallExpr(
                     new NameExpr("bean"), field.getGetter().getSimpleName().toString()))

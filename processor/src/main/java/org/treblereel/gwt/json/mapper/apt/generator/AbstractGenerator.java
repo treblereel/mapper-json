@@ -28,7 +28,6 @@ import jakarta.json.bind.annotation.JsonbTypeDeserializer;
 import jakarta.json.bind.annotation.JsonbTypeSerializer;
 import java.io.IOException;
 import java.io.PrintWriter;
-import javax.annotation.processing.FilerException;
 import javax.lang.model.element.TypeElement;
 import javax.tools.JavaFileObject;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
@@ -94,13 +93,11 @@ public abstract class AbstractGenerator {
 
   protected void write(TypeElement type) {
     logger.branch(TreeLogger.INFO, "Writing " + getMapperName(type));
-    // TypeMirror property = context.getProcessingEnv().getTypeUtils().erasure(type.asType());
     try {
       build(MoreElements.getPackage(type) + "." + getMapperName(type), cu.toString());
-    } catch (FilerException e1) {
-      logger.log(TreeLogger.ERROR, e1.getMessage());
     } catch (IOException e1) {
-      throw new GenerationException(e1);
+      throw new GenerationException(
+          "Unable to write " + getMapperName(type) + ": " + e1.getMessage(), type);
     }
   }
 
@@ -109,8 +106,6 @@ public abstract class AbstractGenerator {
 
     try (PrintWriter out = new PrintWriter(builderFile.openWriter())) {
       out.append(source);
-    } catch (FilerException e) {
-      throw new GenerationException(e);
     }
   }
 

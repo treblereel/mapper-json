@@ -44,7 +44,7 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
     cu.addImport(ArrayJsonDeserializer.ArrayCreator.class);
     cu.addImport(ArrayJsonDeserializer.class);
 
@@ -86,12 +86,11 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
               .getDeserializerCreationExpr(cu);
     } else {
       deser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeUtils()
-                      .getJsonDeserializerImplQualifiedName(
-                          MoreTypes.asTypeElement(arrayType.getComponentType()), cu));
+          instanceOf(
+              context
+                  .getTypeUtils()
+                  .getJsonDeserializerImplQualifiedName(
+                      MoreTypes.asTypeElement(arrayType.getComponentType()), cu));
     }
 
     ObjectCreationExpr arrayJsonDeserializer = new ObjectCreationExpr();
@@ -101,18 +100,15 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
         new ClassOrInterfaceType().setName(arrayType.getComponentType().toString()));
     arrayJsonDeserializer.setType(type);
 
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new MethodCallExpr(
-                        arrayJsonDeserializer
-                            .addArgument(deser)
-                            .addArgument(createArrayCreatorCall(arrayType.getComponentType())),
-                        "deserialize")
-                    .addArgument(
-                        new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
-                            .addArgument(new StringLiteralExpr(field.getName())))
-                    .addArgument(new NameExpr("ctx"))));
+    return new MethodCallExpr(
+            arrayJsonDeserializer
+                .addArgument(deser)
+                .addArgument(createArrayCreatorCall(arrayType.getComponentType())),
+            "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
+                .addArgument(new StringLiteralExpr(field.getName())))
+        .addArgument(new NameExpr("ctx"));
   }
 
   private Expression createArrayCreatorCall(TypeMirror array) {
@@ -127,20 +123,15 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
             new NameExpr(context.getProcessingEnv().getTypeUtils().erasure(array) + "[]::new"));
   }
 
-  private ExpressionStmt generatePrimitiveArrayDeserCall(
-      PropertyDefinition field, ArrayType array) {
+  private Expression generatePrimitiveArrayDeserCall(PropertyDefinition field, ArrayType array) {
     TypeElement deser = context.getTypeRegistry().getDeserializer(array.toString());
 
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new MethodCallExpr(
-                        new ObjectCreationExpr().setType(deser.getQualifiedName().toString()),
-                        "deserialize")
-                    .addArgument(
-                        new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
-                            .addArgument(new StringLiteralExpr(field.getName())))
-                    .addArgument(new NameExpr("ctx"))));
+    return new MethodCallExpr(
+            new ObjectCreationExpr().setType(deser.getQualifiedName().toString()), "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
+                .addArgument(new StringLiteralExpr(field.getName())))
+        .addArgument(new NameExpr("ctx"));
   }
 
   @Override
@@ -195,12 +186,11 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
     } else {
       type.setName(ArrayBeanJsonSerializer.class.getSimpleName());
       ser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeUtils()
-                      .getJsonSerializerImplQualifiedName(
-                          MoreTypes.asTypeElement(arrayType.getComponentType())));
+          instanceOf(
+              context
+                  .getTypeUtils()
+                  .getJsonSerializerImplQualifiedName(
+                      MoreTypes.asTypeElement(arrayType.getComponentType())));
     }
 
     type.setTypeArguments(

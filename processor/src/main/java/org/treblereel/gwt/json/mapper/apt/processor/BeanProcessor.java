@@ -129,18 +129,9 @@ public class BeanProcessor {
       collection.getTypeArguments().stream()
           .filter(e -> !context.getTypeUtils().isJsonbTypeSerializer(e))
           .forEach(this::checkTypeAndAdd);
-    } else if (!beans.contains(context.getProcessingEnv().getTypeUtils().erasure(type))) {
+    } else {
+      // processBean() ignores the beans that have been already processed
       processBean(MoreTypes.asTypeElement(context.getProcessingEnv().getTypeUtils().erasure(type)));
-    } else if (type.getKind().equals(TypeKind.ARRAY)) {
-      ArrayType arrayType = (ArrayType) type;
-      TypeElement typeElement = MoreTypes.asTypeElement(arrayType.getComponentType());
-      if (!context.getTypeUtils().isJsonbTypeSerializer(typeElement)) {
-        processBean(typeElement);
-      }
-    } else if (MoreTypes.isType(type)
-        && !MoreTypes.asElement(type).getKind().equals(ElementKind.ENUM)
-        && !context.getTypeUtils().isJsonbTypeSerializer(type)) {
-      processBean(MoreTypes.asTypeElement(type));
     }
   }
 
@@ -160,36 +151,18 @@ public class BeanProcessor {
         throw new GenerationException(
             String.format(
                 "Field %s.%s is of type Object and must be annotated with @JsonbTypeSerializer and @JsonbTypeDeserializer",
-                field.getEnclosingElement().getSimpleName(), field.getSimpleName().toString()));
+                field.getEnclosingElement().getSimpleName(), field.getSimpleName().toString()),
+            field);
       }
     }
 
-    if (hasCreator && typeUtils.hasGetter(field)) {
-      return true;
+    // generated code reads the property via its getter, fails if there is none
+    typeUtils.getGetter(field);
+    if (!hasCreator) {
+      // with @JsonbCreator the property may be set via the creator, checked during generation
+      typeUtils.getSetter(field);
     }
-
-    if (!field.getModifiers().contains(Modifier.PRIVATE)
-        || typeUtils.hasGetter(field) && typeUtils.hasSetter(field)) {
-      return true;
-    }
-
-    if (!typeUtils.hasGetter(field)) {
-      throw new GenerationException(
-          String.format(
-              "Unable to find suitable getter for [%s] in [%s].",
-              field.getSimpleName(), field.getEnclosingElement()));
-    }
-
-    if (!typeUtils.hasSetter(field)) {
-      throw new GenerationException(
-          String.format(
-              "Unable to find suitable setter for [%s] in [%s]",
-              field.getSimpleName(), field.getEnclosingElement()));
-    }
-
-    throw new GenerationException(
-        String.format(
-            "Unable to process [%s] in [%s]", field.getSimpleName(), field.getEnclosingElement()));
+    return true;
   }
 
   private TypeElement checkBean(TypeElement type) {
@@ -199,7 +172,8 @@ public class BeanProcessor {
       throw new GenerationException(
           "A @JSONMapper bean ["
               + type
-              + "] must be class or has @JsonbTypeSerializer and @JsonbTypeDeserializer");
+              + "] must be class or has @JsonbTypeSerializer and @JsonbTypeDeserializer",
+          type);
     }
 
     if (type.getModifiers().contains(Modifier.ABSTRACT)
@@ -208,21 +182,22 @@ public class BeanProcessor {
       throw new GenerationException(
           "A @JSONMapper bean ["
               + type
-              + "] must be non abstract or has @JsonbTypeSerializer and @JsonbTypeDeserializer");
+              + "] must be non abstract or has @JsonbTypeSerializer and @JsonbTypeDeserializer",
+          type);
     }
 
     if (type.getModifiers().contains(Modifier.PRIVATE)) {
-      throw new GenerationException("A @JSONMapper bean [" + type + "] must be public");
+      throw new GenerationException("A @JSONMapper bean [" + type + "] must be public", type);
     }
 
     if (type.getModifiers().contains(Modifier.STATIC)
         && type.getEnclosingElement().getKind().equals(ElementKind.PACKAGE)) {
-      throw new GenerationException("A @JSONMapper bean [" + type + "] must not be static");
+      throw new GenerationException("A @JSONMapper bean [" + type + "] must not be static", type);
     }
     if (!type.getModifiers().contains(Modifier.STATIC)
         && !type.getEnclosingElement().getKind().equals(ElementKind.PACKAGE)) {
       throw new GenerationException(
-          "If @JSONMapper bean [" + type + "] is a inner class, it must be static");
+          "If @JSONMapper bean [" + type + "] is a inner class, it must be static", type);
     }
 
     if (context.getTypeUtils().isJsonbTypeSerializer(type)
@@ -230,7 +205,8 @@ public class BeanProcessor {
       throw new GenerationException(
           "A @JSONMapper bean ["
               + type
-              + "] must not be annotated with JsonbTypeSerializer or JsonbTypeDeserializer");
+              + "] must not be annotated with JsonbTypeSerializer or JsonbTypeDeserializer",
+          type);
     }
 
     if (!hasJsonbCreator(type)) {
@@ -244,7 +220,8 @@ public class BeanProcessor {
                 .count();
         if (nonArgConstructorCount != 1) {
           throw new GenerationException(
-              "A @JSONMapper bean [" + type + "] must have a non-private non-arg constructor");
+              "A @JSONMapper bean [" + type + "] must have a non-private non-arg constructor",
+              type);
         }
       }
     }

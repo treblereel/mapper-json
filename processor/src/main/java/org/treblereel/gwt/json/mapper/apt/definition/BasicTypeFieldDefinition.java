@@ -35,13 +35,8 @@ public class BasicTypeFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
-    String setter = field.getSetter().getSimpleName().toString();
-    Expression jsonGetter = getPropertyAccessor(field);
-
-    MethodCallExpr method = new MethodCallExpr(new NameExpr("bean"), setter);
-    method.addArgument(jsonGetter);
-    return new ExpressionStmt(method);
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
+    return getPropertyAccessor(field);
   }
 
   @Override

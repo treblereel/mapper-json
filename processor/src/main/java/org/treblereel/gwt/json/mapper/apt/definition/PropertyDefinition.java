@@ -30,7 +30,7 @@ public class PropertyDefinition {
   private final VariableElement property;
   private final GenerationContext context;
 
-  protected PropertyDefinition(VariableElement property, GenerationContext context) {
+  public PropertyDefinition(VariableElement property, GenerationContext context) {
     this.property = property;
     this.context = context;
   }

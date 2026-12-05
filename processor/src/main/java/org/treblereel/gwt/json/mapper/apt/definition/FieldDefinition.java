@@ -17,6 +17,11 @@
 package org.treblereel.gwt.json.mapper.apt.definition;
 
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.expr.Expression;
+import com.github.javaparser.ast.expr.FieldAccessExpr;
+import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.NameExpr;
+import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.Statement;
 import javax.lang.model.type.TypeMirror;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
@@ -31,7 +36,23 @@ public abstract class FieldDefinition {
     this.property = property;
   }
 
-  public abstract Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu);
+  /** Statement that reads the property from {@code jsonObject} and passes it to the setter. */
+  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
+    return new ExpressionStmt(
+        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
+            .addArgument(getValueDeserializer(field, cu)));
+  }
+
+  /**
+   * Expression that reads the property from {@code jsonObject}. Used as a setter argument and as a
+   * {@code @JsonbCreator} parameter value.
+   */
+  public abstract Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu);
 
   public abstract Statement getFieldSerializer(PropertyDefinition field, CompilationUnit cu);
+
+  /** Generated bean (de)serializers are stateless, so the shared instance is used. */
+  protected static Expression instanceOf(String qualifiedName) {
+    return new FieldAccessExpr(new NameExpr(qualifiedName), "INSTANCE");
+  }
 }

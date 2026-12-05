@@ -41,7 +41,7 @@ public class CollectionsFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
     TypeElement deserializer =
         context
             .getTypeRegistry()
@@ -76,12 +76,10 @@ public class CollectionsFieldDefinition extends FieldDefinition {
       deser = new EnumBeanFieldDefinition(typeMirror, context).getDeserializerCreationExpr(cu);
     } else {
       deser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeUtils()
-                      .getJsonDeserializerImplQualifiedName(
-                          MoreTypes.asTypeElement(typeMirror), cu));
+          instanceOf(
+              context
+                  .getTypeUtils()
+                  .getJsonDeserializerImplQualifiedName(MoreTypes.asTypeElement(typeMirror), cu));
     }
 
     ClassOrInterfaceType type = new ClassOrInterfaceType();
@@ -90,14 +88,11 @@ public class CollectionsFieldDefinition extends FieldDefinition {
     ObjectCreationExpr deserializerCreationExpr = new ObjectCreationExpr();
     deserializerCreationExpr.setType(type);
 
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new MethodCallExpr(deserializerCreationExpr.addArgument(deser), "deserialize")
-                    .addArgument(
-                        new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
-                            .addArgument(new StringLiteralExpr(field.getName())))
-                    .addArgument(new NameExpr("ctx"))));
+    return new MethodCallExpr(deserializerCreationExpr.addArgument(deser), "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
+                .addArgument(new StringLiteralExpr(field.getName())))
+        .addArgument(new NameExpr("ctx"));
   }
 
   @Override
@@ -150,14 +145,10 @@ public class CollectionsFieldDefinition extends FieldDefinition {
       ser = new EnumBeanFieldDefinition(typeMirror, context).getSerializerCreationExpr(cu);
     } else {
       ser =
-          new ObjectCreationExpr()
-              .setType(
-                  new ClassOrInterfaceType()
-                      .setName(
-                          context
-                              .getTypeUtils()
-                              .getJsonSerializerImplQualifiedName(
-                                  MoreTypes.asTypeElement(typeMirror))));
+          instanceOf(
+              context
+                  .getTypeUtils()
+                  .getJsonSerializerImplQualifiedName(MoreTypes.asTypeElement(typeMirror)));
     }
     return new ExpressionStmt(
         new MethodCallExpr(serializerCreationExpr.addArgument(ser), "serialize")

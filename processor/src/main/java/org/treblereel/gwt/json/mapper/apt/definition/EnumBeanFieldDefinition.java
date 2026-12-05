@@ -50,18 +50,15 @@ public class EnumBeanFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new CastExpr()
-                    .setType(new ClassOrInterfaceType().setName(field.getType().toString()))
-                    .setExpression(
-                        new MethodCallExpr(this.getDeserializerCreationExpr(cu), "deserialize")
-                            .addArgument(
-                                new MethodCallExpr(new NameExpr("jsonObject"), "getJsonString")
-                                    .addArgument(new StringLiteralExpr(field.getName())))
-                            .addArgument(new NameExpr("ctx")))));
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
+    return new CastExpr()
+        .setType(new ClassOrInterfaceType().setName(field.getType().toString()))
+        .setExpression(
+            new MethodCallExpr(this.getDeserializerCreationExpr(cu), "deserialize")
+                .addArgument(
+                    new MethodCallExpr(new NameExpr("jsonObject"), "getJsonString")
+                        .addArgument(new StringLiteralExpr(field.getName())))
+                .addArgument(new NameExpr("ctx")));
   }
 
   @Override
