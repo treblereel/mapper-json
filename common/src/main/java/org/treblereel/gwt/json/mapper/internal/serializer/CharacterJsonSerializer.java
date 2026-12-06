@@ -19,15 +19,22 @@ package org.treblereel.gwt.json.mapper.internal.serializer;
 import jakarta.json.bind.serializer.SerializationContext;
 import jakarta.json.stream.JsonGenerator;
 
+/** Writes a character as a JSON string, as JSON-B requires. */
 public class CharacterJsonSerializer extends JsonSerializer<Character> {
 
   @Override
   public void serialize(
       Character obj, String property, JsonGenerator generator, SerializationContext ctx) {
-    generator.write(property, obj);
+    if (obj != null) {
+      generator.write(property, String.valueOf(obj));
+    }
   }
 
   public void serialize(Character obj, JsonGenerator generator, SerializationContext ctx) {
-    generator.write(obj);
+    if (obj == null) {
+      generator.writeNull();
+    } else {
+      generator.write(String.valueOf(obj));
+    }
   }
 }

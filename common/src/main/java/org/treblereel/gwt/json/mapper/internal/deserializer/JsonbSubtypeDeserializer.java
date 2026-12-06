@@ -18,11 +18,16 @@ package org.treblereel.gwt.json.mapper.internal.deserializer;
 
 import jakarta.json.JsonObject;
 import jakarta.json.JsonValue;
+import jakarta.json.bind.JsonbException;
 import jakarta.json.bind.serializer.DeserializationContext;
 import java.util.HashMap;
 import java.util.Map;
 import org.treblereel.gwt.json.mapper.internal.Pair;
 
+/**
+ * Reads a {@code @JsonbTypeInfo} type: the subtype is chosen by the alias in the type key. A pair
+ * with a {@code null} alias stands for the base type itself, it is used if there is no type key.
+ */
 public class JsonbSubtypeDeserializer<T> extends JsonbDeserializer<T> {
 
   private Map<String, JsonbDeserializer> types = new HashMap<>();
@@ -40,10 +45,20 @@ public class JsonbSubtypeDeserializer<T> extends JsonbDeserializer<T> {
     JsonObject valueHolder =
         (value instanceof JsonObject) ? ((JsonObject) value) : value.asJsonObject();
     if (valueHolder.containsKey(typeFieldName)) {
-      if (types.containsKey(valueHolder.getString(typeFieldName))) {
-        return (T) types.get(valueHolder.getString(typeFieldName)).deserialize(value, ctx);
+      String alias = valueHolder.getString(typeFieldName);
+      if (alias != null && types.containsKey(alias)) {
+        return (T) types.get(alias).deserialize(value, ctx);
       }
+      throw new JsonbException(
+          "Unknown alias \"" + alias + "\" of the type key \"" + typeFieldName + "\"");
     }
-    throw new Error("Unknown type " + value);
+    // no type key: the base type itself, as JSON-B does
+    if (types.containsKey(null)) {
+      return (T) types.get(null).deserialize(value, ctx);
+    }
+    throw new JsonbException(
+        "The type key \""
+            + typeFieldName
+            + "\" is missing and the base type cannot be instantiated");
   }
 }

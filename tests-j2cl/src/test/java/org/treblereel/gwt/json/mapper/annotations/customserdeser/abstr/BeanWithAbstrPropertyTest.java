@@ -171,7 +171,7 @@ public class BeanWithAbstrPropertyTest {
 
     json = mapper.toJSON(bean);
     assertEquals(
-        "{\"iface\":\"test\",\"ifaces\":[{\"iface\":\"test1\"},{\"iface\":\"test2\"}],\"ifaceSet\":[{\"iface\":\"_test1\"},{\"iface\":\"_test2\"}]}",
+        "{\"iface\":\"test\",\"ifaceSet\":[{\"iface\":\"_test1\"},{\"iface\":\"_test2\"}],\"ifaces\":[{\"iface\":\"test1\"},{\"iface\":\"test2\"}]}",
         json);
 
     assertEquals(bean.getIfaceSet(), mapper.fromJSON(mapper.toJSON(bean)).getIfaceSet());

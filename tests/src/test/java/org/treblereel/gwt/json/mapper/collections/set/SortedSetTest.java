@@ -53,7 +53,7 @@ public class SortedSetTest {
     String rez = INSTANCE1.toJSON(users);
 
     assertEquals(
-        "{\"users\":[{\"firstName\":\"John\",\"secondName\":\"Doe\",\"isMarried\":true}]}", rez);
+        "{\"users\":[{\"firstName\":\"John\",\"isMarried\":true,\"secondName\":\"Doe\"}]}", rez);
     assertEquals(users, INSTANCE1.fromJSON(rez));
   }
 
@@ -80,7 +80,7 @@ public class SortedSetTest {
     String rez = INSTANCE1.toJSON(users);
 
     assertEquals(
-        "{\"users\":[{\"firstName\":\"John\",\"secondName\":\"Doe\",\"isMarried\":true},{\"firstName\":\"Bob\",\"secondName\":\"Green\",\"isMarried\":false}]}",
+        "{\"users\":[{\"firstName\":\"John\",\"isMarried\":true,\"secondName\":\"Doe\"},{\"firstName\":\"Bob\",\"isMarried\":false,\"secondName\":\"Green\"}]}",
         rez);
     assertEquals(users, INSTANCE1.fromJSON(rez));
   }

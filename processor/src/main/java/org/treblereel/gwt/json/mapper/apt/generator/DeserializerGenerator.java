@@ -28,6 +28,7 @@ import com.github.javaparser.ast.expr.IntegerLiteralExpr;
 import com.github.javaparser.ast.expr.LambdaExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
+import com.github.javaparser.ast.expr.NullLiteralExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.stmt.BlockStmt;
@@ -304,6 +305,31 @@ public class DeserializerGenerator extends AbstractGenerator {
     lambda.setBody(call);
     body.addStatement(
         new MethodCallExpr(new NameExpr("properties"), "put")
+            .addArgument(new StringLiteralExpr(propertyDefinition.getName()))
+            .addArgument(lambda));
+    if (!propertyDefinition.getType().getKind().isPrimitive()) {
+      addNullSetter(propertyDefinition, body);
+    }
+  }
+
+  /** An explicit JSON null sets the property to null, as JSON-B does. */
+  private void addNullSetter(PropertyDefinition propertyDefinition, BlockStmt body) {
+    LambdaExpr lambda = new LambdaExpr();
+    lambda.setEnclosingParameters(true);
+    lambda.getParameters().add(new Parameter().setType(new UnknownType()).setName("bean"));
+    // the cast picks the right setter if it is overloaded
+    lambda.setBody(
+        new ExpressionStmt(
+            new MethodCallExpr(
+                    new NameExpr("bean"), propertyDefinition.getSetter().getSimpleName().toString())
+                .addArgument(
+                    new CastExpr()
+                        .setType(
+                            new ClassOrInterfaceType()
+                                .setName(propertyDefinition.getType().toString()))
+                        .setExpression(new NullLiteralExpr()))));
+    body.addStatement(
+        new MethodCallExpr(new NameExpr("nullProperties"), "put")
             .addArgument(new StringLiteralExpr(propertyDefinition.getName()))
             .addArgument(lambda));
   }

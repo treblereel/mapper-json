@@ -32,7 +32,6 @@ import jakarta.json.bind.annotation.JsonbTypeDeserializer;
 import jakarta.json.bind.annotation.JsonbTypeSerializer;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.MirroredTypeException;
-import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
 import org.treblereel.gwt.json.mapper.apt.exception.GenerationException;
@@ -122,13 +121,8 @@ public class JsonbTypeSerFieldDefinition extends FieldDefinition {
       jsonbTypeDeserializer.value();
     } catch (MirroredTypeException e) {
 
-      TypeMirror typeMirror = field.getType();
-      if (context.getTypeUtils().isIterable(typeMirror)) {
-        typeMirror = MoreTypes.asDeclared(field.getType()).getTypeArguments().get(0);
-      } else if (typeMirror.getKind().equals(TypeKind.ARRAY)) {
-        typeMirror = MoreTypes.asArray(typeMirror).getComponentType();
-      }
-
+      // the type of the value: the property, or the element of a collection, array or map
+      TypeMirror typeMirror = context.getProcessingEnv().getTypeUtils().erasure(property);
       ClassOrInterfaceType type = new ClassOrInterfaceType();
       type.setName(DeserializerJsonbTypeSerializerWrapper.class.getCanonicalName());
       type.setTypeArguments(new UnknownType());

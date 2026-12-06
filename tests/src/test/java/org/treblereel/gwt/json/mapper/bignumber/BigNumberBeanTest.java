@@ -19,11 +19,13 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
+import com.google.j2cl.junit.apt.J2clTestInput;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Arrays;
 import org.junit.Test;
 
+@J2clTestInput(BigNumberBeanTest.class)
 public class BigNumberBeanTest {
 
   private final BigNumberBean_JsonMapperImpl mapper = BigNumberBean_JsonMapperImpl.INSTANCE;
@@ -38,8 +40,8 @@ public class BigNumberBeanTest {
 
     assertEquals(
         "{\"decimal\":12345678901234567890.123456789,"
-            + "\"integer\":123456789012345678901234567890,"
             + "\"decimals\":[1.5,2.25],"
+            + "\"integer\":123456789012345678901234567890,"
             + "\"integers\":[1,10]}",
         mapper.toJSON(bean));
   }

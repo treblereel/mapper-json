@@ -85,7 +85,7 @@ public class DataBeanTest {
     // DomGlobal.console.log("json: " + json);
 
     assertEquals(
-        "{\"holder\":{\"from\":\"VALUE_0\",\"to\":\"VALUE_1\"},\"array\":[{\"from\":\"ARRAY_1\",\"to\":\"ARRAY_2\"}],\"list\":[{\"from\":\"POINT_1\",\"to\":\"POINT_2\"},{\"from\":\"POINT_3\",\"to\":\"POINT_4\"}]}",
+        "{\"array\":[{\"from\":\"ARRAY_1\",\"to\":\"ARRAY_2\"}],\"holder\":{\"from\":\"VALUE_0\",\"to\":\"VALUE_1\"},\"list\":[{\"from\":\"POINT_1\",\"to\":\"POINT_2\"},{\"from\":\"POINT_3\",\"to\":\"POINT_4\"}]}",
         json);
 
     assertEquals(new Translation("VALUE_0", "VALUE_1"), mapper.fromJSON(json).getHolder());

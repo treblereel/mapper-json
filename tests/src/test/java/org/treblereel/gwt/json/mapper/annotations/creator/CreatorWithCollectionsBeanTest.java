@@ -19,11 +19,13 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
+import com.google.j2cl.junit.apt.J2clTestInput;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import org.junit.Test;
 
+@J2clTestInput(CreatorWithCollectionsBeanTest.class)
 public class CreatorWithCollectionsBeanTest {
 
   private final CreatorWithCollectionsBean_JsonMapperImpl mapper =

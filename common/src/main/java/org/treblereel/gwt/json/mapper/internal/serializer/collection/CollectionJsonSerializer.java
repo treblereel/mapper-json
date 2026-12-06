@@ -43,7 +43,8 @@ public class CollectionJsonSerializer<T> extends JsonSerializer<Collection<T>> {
       String property,
       JsonGenerator generator,
       SerializationContext ctx) {
-    if (collection != null && !collection.isEmpty()) {
+    // an empty collection is written as [], as JSON-B does
+    if (collection != null) {
       JsonGenerator builder = generator.writeStartArray(property);
       JsonSerializationContext jsonSerializationContext = (JsonSerializationContext) ctx;
 

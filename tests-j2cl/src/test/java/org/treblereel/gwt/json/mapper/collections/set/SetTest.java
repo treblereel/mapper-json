@@ -50,7 +50,7 @@ public class SetTest {
     String rez = INSTANCE1.toJSON(users);
 
     assertEquals(
-        "{\"users\":[{\"firstName\":\"John\",\"secondName\":\"Doe\",\"isMarried\":true}]}", rez);
+        "{\"users\":[{\"firstName\":\"John\",\"isMarried\":true,\"secondName\":\"Doe\"}]}", rez);
     assertEquals(users, INSTANCE1.fromJSON(rez));
   }
 

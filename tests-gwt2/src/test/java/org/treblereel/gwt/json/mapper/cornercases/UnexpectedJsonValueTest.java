@@ -34,7 +34,7 @@ public class UnexpectedJsonValueTest extends GWTTestCase {
     bean.setType("type");
     String result = mapper.toJSON(bean);
 
-    assertEquals("{\"name\":\"name\",\"value\":\"value\",\"type\":\"type\"}", result);
+    assertEquals("{\"name\":\"name\",\"type\":\"type\",\"value\":\"value\"}", result);
 
     assertEquals(
         bean,

@@ -22,10 +22,13 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import jakarta.json.Json;
+import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonValue;
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbConfig;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -74,6 +77,11 @@ import org.treblereel.gwt.json.mapper.collections.set.UsersSet_JsonMapperImpl;
 import org.treblereel.gwt.json.mapper.enums.MyBeanWithEnum;
 import org.treblereel.gwt.json.mapper.enums.MyBeanWithEnum_JsonMapperImpl;
 import org.treblereel.gwt.json.mapper.enums.Type;
+import org.treblereel.gwt.json.mapper.map.MapBean;
+import org.treblereel.gwt.json.mapper.map.MapBeanTest;
+import org.treblereel.gwt.json.mapper.map.MapBean_JsonMapperImpl;
+import org.treblereel.gwt.json.mapper.nulls.DefaultsBean;
+import org.treblereel.gwt.json.mapper.nulls.DefaultsBean_JsonMapperImpl;
 import org.treblereel.gwt.json.mapper.pojos.BeanOne;
 import org.treblereel.gwt.json.mapper.pojos.BeanOne_JsonMapperImpl;
 import org.treblereel.gwt.json.mapper.pojos.BeanThree;
@@ -84,6 +92,9 @@ import org.treblereel.gwt.json.mapper.subtype.Cat;
 import org.treblereel.gwt.json.mapper.subtype.Cradle;
 import org.treblereel.gwt.json.mapper.subtype.Cradle_JsonMapperImpl;
 import org.treblereel.gwt.json.mapper.subtype.Dog;
+import org.treblereel.gwt.json.mapper.subtype.Garage;
+import org.treblereel.gwt.json.mapper.subtype.GarageTest;
+import org.treblereel.gwt.json.mapper.subtype.Garage_JsonMapperImpl;
 import org.treblereel.gwt.json.mapper.subtype.PetShop;
 import org.treblereel.gwt.json.mapper.subtype.PetShop_JsonMapperImpl;
 import org.treblereel.gwt.json.mapper.transitive.BeanWithTransientFields;
@@ -154,8 +165,6 @@ public class JsonbCompatibilityTest {
   }
 
   // ========== Primitives ==========
-  // Note: char/Character serialization is incompatible (mapper=number, Yasson=string).
-  // These tests verify all other primitive types via cross-deserialization.
 
   @Test
   public void testPrimitives_mapperToYasson() {
@@ -170,15 +179,32 @@ public class JsonbCompatibilityTest {
     assertEquals(bean.is_boolean(), fromYasson.is_boolean());
     assertEquals(bean.get_short(), fromYasson.get_short());
     assertEquals(bean.get_string(), fromYasson.get_string());
+    assertEquals(bean.get_char(), fromYasson.get_char());
+  }
+
+  @Test
+  public void testChar_writtenAsString() {
+    Bean bean = createPrimitivesBean();
+    JsonObject mapperJson =
+        Json.createReader(new StringReader(Bean_JsonMapperImpl.INSTANCE.toJSON(bean))).readObject();
+    JsonObject yassonJson = Json.createReader(new StringReader(jsonb.toJson(bean))).readObject();
+    assertEquals(yassonJson.get("_char"), mapperJson.get("_char"));
+    assertEquals(String.valueOf(bean.get_char()), mapperJson.getString("_char"));
+  }
+
+  @Test
+  public void testChar_numberIsStillRead() {
+    // documents written before characters became strings
+    Bean fromMapper = Bean_JsonMapperImpl.INSTANCE.fromJSON("{\"_char\":65}");
+    assertEquals('A', fromMapper.get_char());
   }
 
   @Test
   public void testPrimitives_yassonToMapper() {
     Bean bean = createPrimitivesBean();
     String yassonJson = jsonb.toJson(bean);
-    // Yasson serializes char as string ("A"), mapper expects number - strip _char
-    String withoutChar = removeJsonKey(yassonJson, "_char");
-    Bean fromMapper = Bean_JsonMapperImpl.INSTANCE.fromJSON(withoutChar);
+    Bean fromMapper = Bean_JsonMapperImpl.INSTANCE.fromJSON(yassonJson);
+    assertEquals(bean.get_char(), fromMapper.get_char());
     assertEquals(bean.getName(), fromMapper.getName());
     assertEquals(bean.get_int(), fromMapper.get_int());
     assertEquals(bean.get_long(), fromMapper.get_long());
@@ -336,6 +362,23 @@ public class JsonbCompatibilityTest {
   public void testList_jsonEquality() {
     Users users = createUsers();
     assertJsonEquals(Users_JsonMapperImpl.INSTANCE.toJSON(users), jsonb.toJson(users));
+  }
+
+  @Test
+  public void testEmptyList_jsonEquality() {
+    Users users = new Users();
+    users.setUsers(new ArrayList<>());
+    String mapperJson = Users_JsonMapperImpl.INSTANCE.toJSON(users);
+    assertEquals("{\"users\":[]}", mapperJson);
+    assertJsonEquals(mapperJson, jsonb.toJson(users));
+  }
+
+  @Test
+  public void testEmptyList_crossRoundTrip() {
+    Users users = new Users();
+    users.setUsers(new ArrayList<>());
+    assertEquals(users, jsonb.fromJson(Users_JsonMapperImpl.INSTANCE.toJSON(users), Users.class));
+    assertEquals(users, Users_JsonMapperImpl.INSTANCE.fromJSON(jsonb.toJson(users)));
   }
 
   // ========== Collections (Set) ==========
@@ -741,6 +784,67 @@ public class JsonbCompatibilityTest {
     assertJsonEquals(MyBean_JsonMapperImpl.INSTANCE.toJSON(bean), jsonb.toJson(bean));
   }
 
+  // ========== Map ==========
+
+  @Test
+  public void testMap_mapperToYasson() {
+    MapBean bean = MapBeanTest.createBean();
+    MapBean fromYasson =
+        jsonb.fromJson(MapBean_JsonMapperImpl.INSTANCE.toJSON(bean), MapBean.class);
+    assertEquals(bean, fromYasson);
+  }
+
+  @Test
+  public void testMap_yassonToMapper() {
+    MapBean bean = MapBeanTest.createBean();
+    MapBean fromMapper = MapBean_JsonMapperImpl.INSTANCE.fromJSON(jsonb.toJson(bean));
+    assertEquals(bean, fromMapper);
+  }
+
+  @Test
+  public void testMap_jsonEquality() {
+    MapBean bean = MapBeanTest.createBean();
+    assertJsonEquals(MapBean_JsonMapperImpl.INSTANCE.toJSON(bean), jsonb.toJson(bean));
+  }
+
+  // ========== Explicit null ==========
+
+  @Test
+  public void testExplicitNull_sameAsYasson() {
+    String json = "{\"name\":null,\"count\":null,\"tags\":null,\"nested\":{\"name\":null}}";
+    DefaultsBean fromMapper = DefaultsBean_JsonMapperImpl.INSTANCE.fromJSON(json);
+    DefaultsBean fromYasson = jsonb.fromJson(json, DefaultsBean.class);
+    assertEquals(fromYasson.getName(), fromMapper.getName());
+    assertEquals(fromYasson.getCount(), fromMapper.getCount());
+    assertEquals(fromYasson.getTags(), fromMapper.getTags());
+    assertEquals(fromYasson.getPrimitive(), fromMapper.getPrimitive());
+    assertEquals(fromYasson.getNested().getName(), fromMapper.getNested().getName());
+    assertEquals(fromYasson.getNested().getCount(), fromMapper.getNested().getCount());
+    assertNull(fromMapper.getName());
+  }
+
+  // ========== Polymorphism (concrete base type) ==========
+
+  @Test
+  public void testBaseType_mapperToYasson() {
+    Garage garage = GarageTest.createGarage();
+    Garage fromYasson = jsonb.fromJson(Garage_JsonMapperImpl.INSTANCE.toJSON(garage), Garage.class);
+    assertEquals(garage, fromYasson);
+  }
+
+  @Test
+  public void testBaseType_yassonToMapper() {
+    Garage garage = GarageTest.createGarage();
+    Garage fromMapper = Garage_JsonMapperImpl.INSTANCE.fromJSON(jsonb.toJson(garage));
+    assertEquals(garage, fromMapper);
+  }
+
+  @Test
+  public void testBaseType_jsonEquality() {
+    Garage garage = GarageTest.createGarage();
+    assertJsonEquals(Garage_JsonMapperImpl.INSTANCE.toJSON(garage), jsonb.toJson(garage));
+  }
+
   // ========== Empty bean ==========
 
   @Test
@@ -817,22 +921,27 @@ public class JsonbCompatibilityTest {
 
   // ========== Comparison helpers ==========
 
+  /** The documents must be equal including the order of the properties. */
   private void assertJsonEquals(String expected, String actual) {
     JsonObject obj1 = Json.createReader(new StringReader(expected)).readObject();
     JsonObject obj2 = Json.createReader(new StringReader(actual)).readObject();
     assertEquals(obj1, obj2);
+    assertSameOrder(obj1, obj2);
   }
 
-  private String removeJsonKey(String json, String key) {
-    jakarta.json.JsonObjectBuilder builder = Json.createObjectBuilder();
-    JsonObject obj = Json.createReader(new StringReader(json)).readObject();
-    obj.forEach(
-        (k, v) -> {
-          if (!k.equals(key)) {
-            builder.add(k, v);
-          }
-        });
-    return builder.build().toString();
+  private void assertSameOrder(JsonValue value1, JsonValue value2) {
+    if (value1 instanceof JsonObject) {
+      JsonObject obj1 = (JsonObject) value1;
+      JsonObject obj2 = (JsonObject) value2;
+      assertEquals(new ArrayList<>(obj1.keySet()), new ArrayList<>(obj2.keySet()));
+      obj1.forEach((key, value) -> assertSameOrder(value, obj2.get(key)));
+    } else if (value1 instanceof JsonArray) {
+      JsonArray array1 = (JsonArray) value1;
+      JsonArray array2 = (JsonArray) value2;
+      for (int i = 0; i < array1.size(); i++) {
+        assertSameOrder(array1.get(i), array2.get(i));
+      }
+    }
   }
 
   // ========== Data helpers ==========

@@ -21,6 +21,7 @@ import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
+import com.github.javaparser.ast.expr.NullLiteralExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
@@ -32,6 +33,9 @@ import jakarta.json.bind.annotation.JsonbSubtype;
 import jakarta.json.bind.annotation.JsonbTypeInfo;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.MirroredTypeException;
 import javax.lang.model.type.TypeMirror;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
@@ -106,7 +110,38 @@ public class JsonbTypeInfoDefinition extends FieldDefinition {
                       .getJsonSerializerImplQualifiedName(MoreTypes.asTypeElement(mirror))));
           serializerCreationExpr.addArgument(info);
         });
+    if (isBaseTypeInstantiable()) {
+      serializerCreationExpr.addArgument(
+          new ObjectCreationExpr()
+              .setType(
+                  new ClassOrInterfaceType()
+                      .setName(JsonbSubtypeSerializer.Info.class.getSimpleName()))
+              .addArgument(new NullLiteralExpr())
+              .addArgument(new FieldAccessExpr(new NameExpr(baseType().toString()), "class"))
+              .addArgument(
+                  instanceOf(
+                      context
+                          .getTypeUtils()
+                          .getJsonSerializerImplQualifiedName(MoreTypes.asTypeElement(property)))));
+    }
     return serializerCreationExpr;
+  }
+
+  /**
+   * A concrete base class is (de)serialized on its own: it is written without the type key and read
+   * if the key is missing, as JSON-B does. It gets a {@code null} alias.
+   */
+  private boolean isBaseTypeInstantiable() {
+    TypeElement base = MoreTypes.asTypeElement(property);
+    return base.getKind() == ElementKind.CLASS
+        && !base.getModifiers().contains(Modifier.ABSTRACT)
+        && types.values().stream()
+            .noneMatch(
+                type -> context.getProcessingEnv().getTypeUtils().isSameType(type, baseType()));
+  }
+
+  private TypeMirror baseType() {
+    return context.getProcessingEnv().getTypeUtils().erasure(property);
   }
 
   private void getJsonbSubtype(JsonbSubtype jsonbSubtype) {
@@ -142,6 +177,18 @@ public class JsonbTypeInfoDefinition extends FieldDefinition {
                       .getJsonDeserializerImplQualifiedName(MoreTypes.asTypeElement(ser), cu)));
           deserializerCreationExpr.addArgument(pairCreationExpr);
         });
+    if (isBaseTypeInstantiable()) {
+      deserializerCreationExpr.addArgument(
+          new ObjectCreationExpr()
+              .setType(new ClassOrInterfaceType().setName("Pair"))
+              .addArgument(new NullLiteralExpr())
+              .addArgument(
+                  instanceOf(
+                      context
+                          .getTypeUtils()
+                          .getJsonDeserializerImplQualifiedName(
+                              MoreTypes.asTypeElement(property), cu))));
+    }
     return deserializerCreationExpr;
   }
 }

@@ -82,7 +82,7 @@ public class PojoArrayTest {
     arr.setArr(new BeanOne[] {beanOne1, beanOne2});
 
     String expected =
-        "{\"arr\":[{\"name\":\"AAAAA\",\"value\":\"VVVVV\",\"beanTwo\":{\"name\":\"BeanTwo\",\"age\":111111}},{\"name\":\"AAAAA2\",\"value\":\"VVVVV2\",\"beanTwo\":{\"name\":\"BeanTwo\",\"age\":111111}}],\"id\":\"ZZZZZZ\"}";
+        "{\"arr\":[{\"beanTwo\":{\"age\":111111,\"name\":\"BeanTwo\"},\"name\":\"AAAAA\",\"value\":\"VVVVV\"},{\"beanTwo\":{\"age\":111111,\"name\":\"BeanTwo\"},\"name\":\"AAAAA2\",\"value\":\"VVVVV2\"}],\"id\":\"ZZZZZZ\"}";
 
     assertEquals(expected, mapper.toJSON(arr));
     assertEquals(expected, mapper.toJSON(mapper.fromJSON(mapper.toJSON(arr))));
@@ -116,7 +116,7 @@ public class PojoArrayTest {
     arr.setArr(new BeanOne[] {beanOne1, beanOne2});
 
     String expected =
-        "{\"arr\":[{\"name\":\"AAAAA\",\"value\":\"VVVVV\",\"beanTwo\":{\"name\":\"BeanTwo\",\"age\":111111,\"beanThree\":{\"id\":\"my_id\"}}},{\"name\":\"AAAAA2\",\"value\":\"VVVVV2\",\"beanTwo\":{\"name\":\"BeanTwo\",\"age\":111111,\"beanThree\":{\"id\":\"my_id\"}}}],\"id\":\"id\"}";
+        "{\"arr\":[{\"beanTwo\":{\"age\":111111,\"beanThree\":{\"id\":\"my_id\"},\"name\":\"BeanTwo\"},\"name\":\"AAAAA\",\"value\":\"VVVVV\"},{\"beanTwo\":{\"age\":111111,\"beanThree\":{\"id\":\"my_id\"},\"name\":\"BeanTwo\"},\"name\":\"AAAAA2\",\"value\":\"VVVVV2\"}],\"id\":\"id\"}";
     assertEquals(expected, mapper.toJSON(arr));
 
     assertEquals(expected, mapper.toJSON(mapper.fromJSON(mapper.toJSON(arr))));

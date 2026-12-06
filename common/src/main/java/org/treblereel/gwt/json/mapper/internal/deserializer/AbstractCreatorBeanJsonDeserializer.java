@@ -27,11 +27,16 @@ import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public abstract class AbstractCreatorBeanJsonDeserializer<T> extends JsonbDeserializer<T>
     implements jakarta.json.bind.serializer.JsonbDeserializer<T> {
 
   protected Map<String, JsonbPropertyDeserializer<T>> properties = new HashMap();
+
+  /** Sets a property to null if its JSON value is an explicit null; primitives are not listed. */
+  protected Map<String, Consumer<T>> nullProperties = new HashMap();
+
   protected Map<String, JsonbCreatorParameterDeserializer> creatorParams = new LinkedHashMap();
 
   @Override
@@ -70,8 +75,12 @@ public abstract class AbstractCreatorBeanJsonDeserializer<T> extends JsonbDeseri
     if (!jsonObject.isEmpty()) {
       properties.forEach(
           (key, value) -> {
-            if (jsonObjectDecorator.containsKey(key) && !jsonObjectDecorator.isNull(key)) {
-              value.accept(instance, jsonObjectDecorator, ctx);
+            if (jsonObjectDecorator.containsKey(key)) {
+              if (!jsonObjectDecorator.isNull(key)) {
+                value.accept(instance, jsonObjectDecorator, ctx);
+              } else if (nullProperties.containsKey(key)) {
+                nullProperties.get(key).accept(instance);
+              }
             }
           });
     }

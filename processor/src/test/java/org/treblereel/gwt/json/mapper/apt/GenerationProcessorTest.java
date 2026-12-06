@@ -110,6 +110,115 @@ public class GenerationProcessorTest {
         result.errors);
   }
 
+  @Test
+  public void testBuiltInSerializersAreShared() throws IOException {
+    Result result =
+        compile(
+            "demo.Shared",
+            bean(
+                "Shared",
+                "String",
+                "first",
+                "String",
+                "second",
+                "java.util.List<String>",
+                "list",
+                "java.util.Map<String, String>",
+                "map"));
+    assertTrue(String.join("\n", result.errors), result.success);
+
+    String deserializer = result.generated("demo/Shared_JsonDeserializerImpl.java");
+    assertEquals(
+        "one StringJsonDeserializer per class",
+        1,
+        count(
+            deserializer,
+            "new org.treblereel.gwt.json.mapper.internal.deserializer.StringJsonDeserializer()"));
+    assertTrue(deserializer, deserializer.contains("STRING_JSON_DESERIALIZER.deserialize("));
+    assertTrue(deserializer, deserializer.contains("LIST_DESERIALIZER_STRING.deserialize("));
+    assertTrue(
+        deserializer,
+        deserializer.contains("MAP_JSON_DESERIALIZER_MAP_STRING_STRING.deserialize("));
+  }
+
+  @Test
+  public void testUnsupportedMapKey() throws IOException {
+    assertMapError(
+        "java.util.Map<Object, String>",
+        "unsupported Map key type java.lang.Object, use String, a boxed primitive, BigDecimal,"
+            + " BigInteger or an enum");
+  }
+
+  @Test
+  public void testUnsupportedMapValue() throws IOException {
+    assertMapError(
+        "java.util.Map<String, java.util.List<String>>",
+        "unsupported Map value type java.util.List<java.lang.String>, nested collections, maps,"
+            + " arrays, generic and Object values are not supported");
+  }
+
+  @Test
+  public void testUnsupportedMapImplementation() throws IOException {
+    assertMapError(
+        "java.util.concurrent.ConcurrentHashMap<String, String>",
+        "unsupported Map type java.util.concurrent.ConcurrentHashMap, use one of Map, HashMap,"
+            + " LinkedHashMap, SortedMap, NavigableMap, TreeMap");
+  }
+
+  @Test
+  public void testRawMap() throws IOException {
+    assertMapError("java.util.Map", "a Map must declare its key and value types");
+  }
+
+  private void assertMapError(String type, String message) throws IOException {
+    Result result = compile("demo.WithMap", bean("WithMap", type, "values"));
+    assertTrue("compilation must fail", !result.success);
+    assertEquals(Collections.singletonList("4: demo.WithMap.values: " + message), result.errors);
+  }
+
+  /** A bean with a private field, a getter and a setter per (type, name) pair, one per line. */
+  private static String bean(String name, String... typesAndNames) {
+    StringBuilder fields = new StringBuilder();
+    StringBuilder accessors = new StringBuilder();
+    for (int i = 0; i < typesAndNames.length; i += 2) {
+      String type = typesAndNames[i];
+      String field = typesAndNames[i + 1];
+      String property = Character.toUpperCase(field.charAt(0)) + field.substring(1);
+      fields.append("  private ").append(type).append(' ').append(field).append(";\n");
+      accessors
+          .append("  public ")
+          .append(type)
+          .append(" get")
+          .append(property)
+          .append("() { return ")
+          .append(field)
+          .append("; }\n")
+          .append("  public void set")
+          .append(property)
+          .append('(')
+          .append(type)
+          .append(" v) { this.")
+          .append(field)
+          .append(" = v; }\n");
+    }
+    return "package demo;\n"
+        + "@org.treblereel.gwt.json.mapper.annotation.JSONMapper\n"
+        + "public class "
+        + name
+        + " {\n"
+        + fields
+        + accessors
+        + "}\n";
+  }
+
+  private static int count(String text, String part) {
+    int count = 0;
+    for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + part.length())) {
+      count++;
+    }
+    return count;
+  }
+
   private Result compile(String className, String source) throws IOException {
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     // diagnostics are read right away: javac closes the file systems they refer to afterwards

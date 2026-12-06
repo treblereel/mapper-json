@@ -20,11 +20,9 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
-import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.Statement;
-import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
 
@@ -36,7 +34,7 @@ public class BasicTypeFieldDefinition extends FieldDefinition {
 
   @Override
   public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
-    return getPropertyAccessor(field);
+    return getPropertyAccessor(field, cu);
   }
 
   @Override
@@ -49,15 +47,11 @@ public class BasicTypeFieldDefinition extends FieldDefinition {
                     new NameExpr("bean"), field.getGetter().getSimpleName().toString())));
   }
 
-  private Expression getPropertyAccessor(PropertyDefinition field) {
-    TypeElement deser = context.getTypeRegistry().getDeserializer(field.getType());
-
-    NameExpr jsonObject = new NameExpr("jsonObject");
-    StringLiteralExpr name = new StringLiteralExpr(field.getName());
-
-    return new MethodCallExpr(
-            new ObjectCreationExpr().setType(deser.getQualifiedName().toString()), "deserialize")
-        .addArgument(new MethodCallExpr(jsonObject, "get").addArgument(name))
+  private Expression getPropertyAccessor(PropertyDefinition field, CompilationUnit cu) {
+    return new MethodCallExpr(getBuiltInDeserializer(field.getType().toString(), cu), "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "get")
+                .addArgument(new StringLiteralExpr(field.getName())))
         .addArgument(new NameExpr("ctx"));
   }
 }
