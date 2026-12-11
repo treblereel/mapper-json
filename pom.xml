@@ -62,7 +62,7 @@
         <maven.fmt.plugin>2.29</maven.fmt.plugin>
         <maven.license.plugin>3.0</maven.license.plugin>
         <maven.shade.plugin>3.2.4</maven.shade.plugin>
-        <maven.gpg.plugin>1.6</maven.gpg.plugin>
+        <maven.gpg.plugin>3.2.8</maven.gpg.plugin>
         <maven.javadoc.plugin>3.2.0</maven.javadoc.plugin>
         <maven.source.plugin>3.2.1</maven.source.plugin>
         <maven.release.plugin>2.5.3</maven.release.plugin>
