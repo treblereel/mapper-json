@@ -38,7 +38,6 @@ import com.github.javaparser.ast.stmt.Statement;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.github.javaparser.ast.type.PrimitiveType;
 import com.github.javaparser.ast.type.UnknownType;
-import jakarta.json.bind.annotation.JsonbProperty;
 import jakarta.json.bind.annotation.JsonbTypeDeserializer;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -132,6 +131,10 @@ public class DeserializerGenerator extends AbstractGenerator {
 
     for (VariableElement param : creator.getParameters()) {
       PropertyDefinition paramDefinition = new PropertyDefinition(param, context);
+      if (paramDefinition.isTransient()) {
+        // not read from the JSON: the creator gets null or the default value of the primitive
+        continue;
+      }
       addCreatorParam(
           paramDefinition.getName(),
           getCreatorParamDeserExpr(paramDefinition, properties.get(paramDefinition.getName())),
@@ -174,7 +177,10 @@ public class DeserializerGenerator extends AbstractGenerator {
    */
   private Expression getCreatorParamDeserExpr(PropertyDefinition param, PropertyDefinition field) {
     PropertyDefinition source = param;
-    if (field != null
+    if (field != null && param.isRecordComponentParameter()) {
+      // the field of the component carries all its annotations, the parameter only some of them
+      source = field;
+    } else if (field != null
         && context.getProcessingEnv().getTypeUtils().isSameType(field.getType(), param.getType())
         && param.getVariableElement().getAnnotation(JsonbTypeDeserializer.class) == null) {
       source = field;
@@ -219,9 +225,7 @@ public class DeserializerGenerator extends AbstractGenerator {
   }
 
   private Expression getCreateInstanceArgExpr(VariableElement param) {
-    JsonbProperty prop = param.getAnnotation(JsonbProperty.class);
-    String paramName =
-        (prop != null && !prop.value().isEmpty()) ? prop.value() : param.getSimpleName().toString();
+    String paramName = new PropertyDefinition(param, context).getName();
 
     TypeMirror paramType = param.asType();
     Expression getCall =

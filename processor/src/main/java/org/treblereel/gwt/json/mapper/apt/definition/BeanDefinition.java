@@ -17,8 +17,6 @@
 package org.treblereel.gwt.json.mapper.apt.definition;
 
 import com.google.auto.common.MoreElements;
-import jakarta.json.bind.annotation.JsonbCreator;
-import jakarta.json.bind.annotation.JsonbProperty;
 import jakarta.json.bind.annotation.JsonbPropertyOrder;
 import jakarta.json.bind.annotation.JsonbTransient;
 import java.util.ArrayList;
@@ -38,7 +36,6 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
-import javax.lang.model.util.ElementFilter;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
 
 public class BeanDefinition {
@@ -118,19 +115,9 @@ public class BeanDefinition {
     return getJsonbCreator() != null;
   }
 
+  /** The {@code @JsonbCreator} of the bean or the canonical constructor of a record. */
   public ExecutableElement getJsonbCreator() {
-    for (ExecutableElement constructor :
-        ElementFilter.constructorsIn(element.getEnclosedElements())) {
-      if (constructor.getAnnotation(JsonbCreator.class) != null) {
-        return constructor;
-      }
-    }
-    for (ExecutableElement method : ElementFilter.methodsIn(element.getEnclosedElements())) {
-      if (method.getAnnotation(JsonbCreator.class) != null) {
-        return method;
-      }
-    }
-    return null;
+    return context.getTypeUtils().getCreator(element);
   }
 
   public Set<String> getCreatorParameterNames() {
@@ -140,12 +127,7 @@ public class BeanDefinition {
     }
     Set<String> names = new HashSet<>();
     for (VariableElement param : creator.getParameters()) {
-      JsonbProperty prop = param.getAnnotation(JsonbProperty.class);
-      if (prop != null && !prop.value().isEmpty()) {
-        names.add(prop.value());
-      } else {
-        names.add(param.getSimpleName().toString());
-      }
+      names.add(new PropertyDefinition(param, context).getName());
     }
     return names;
   }

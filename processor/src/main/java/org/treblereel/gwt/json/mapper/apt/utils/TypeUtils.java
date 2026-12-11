@@ -19,6 +19,7 @@ package org.treblereel.gwt.json.mapper.apt.utils;
 import com.github.javaparser.ast.CompilationUnit;
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
+import jakarta.json.bind.annotation.JsonbCreator;
 import jakarta.json.bind.annotation.JsonbTypeDeserializer;
 import jakarta.json.bind.annotation.JsonbTypeSerializer;
 import java.math.BigDecimal;
@@ -26,6 +27,7 @@ import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -37,6 +39,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.RecordComponentElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
@@ -95,6 +98,50 @@ public class TypeUtils {
     return fields.values();
   }
 
+  public boolean isRecord(TypeElement type) {
+    return type.getKind() == ElementKind.RECORD;
+  }
+
+  /**
+   * The constructor or the static factory method that creates the bean: the one annotated with
+   * {@code @JsonbCreator}, otherwise the canonical constructor of a record.
+   *
+   * @return null if the bean is created with its no-arg constructor and filled by setters
+   */
+  public ExecutableElement getCreator(TypeElement type) {
+    for (ExecutableElement constructor : ElementFilter.constructorsIn(type.getEnclosedElements())) {
+      if (constructor.getAnnotation(JsonbCreator.class) != null) {
+        return constructor;
+      }
+    }
+    for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+      if (method.getAnnotation(JsonbCreator.class) != null) {
+        return method;
+      }
+    }
+    return isRecord(type) ? getCanonicalConstructor(type) : null;
+  }
+
+  /** The constructor of a record whose parameters are its components, in the declared order. */
+  public ExecutableElement getCanonicalConstructor(TypeElement record) {
+    List<? extends RecordComponentElement> components = record.getRecordComponents();
+    for (ExecutableElement constructor :
+        ElementFilter.constructorsIn(record.getEnclosedElements())) {
+      List<? extends VariableElement> parameters = constructor.getParameters();
+      if (parameters.size() != components.size()) {
+        continue;
+      }
+      boolean canonical = true;
+      for (int i = 0; i < parameters.size() && canonical; i++) {
+        canonical = types.isSameType(parameters.get(i).asType(), components.get(i).asType());
+      }
+      if (canonical) {
+        return constructor;
+      }
+    }
+    throw new GenerationException("Unable to find the canonical constructor of " + record, record);
+  }
+
   public boolean hasGetter(VariableElement variable) {
     return findGetter(variable).isPresent();
   }
@@ -123,6 +170,10 @@ public class TypeUtils {
 
   public List<String> compileGetterMethodName(VariableElement variable) {
     String varName = variable.getSimpleName().toString();
+    if (variable.getEnclosingElement().getKind() == ElementKind.RECORD) {
+      // the accessor of a record component is named after the component
+      return Collections.singletonList(varName);
+    }
     boolean isBoolean = isBoolean(variable);
     List<String> result = new ArrayList<>();
     result.add("get" + capitalize(varName));

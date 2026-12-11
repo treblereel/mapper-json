@@ -20,6 +20,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -27,6 +28,7 @@ import jakarta.json.JsonObject;
 import jakarta.json.JsonValue;
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbConfig;
+import jakarta.json.bind.JsonbException;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -88,6 +90,9 @@ import org.treblereel.gwt.json.mapper.pojos.BeanThree;
 import org.treblereel.gwt.json.mapper.pojos.BeanTwo;
 import org.treblereel.gwt.json.mapper.primitives.Bean;
 import org.treblereel.gwt.json.mapper.primitives.Bean_JsonMapperImpl;
+import org.treblereel.gwt.json.mapper.records.PersonRecord;
+import org.treblereel.gwt.json.mapper.records.PersonRecord_JsonMapperImpl;
+import org.treblereel.gwt.json.mapper.records.RecordTest;
 import org.treblereel.gwt.json.mapper.subtype.Cat;
 import org.treblereel.gwt.json.mapper.subtype.Cradle;
 import org.treblereel.gwt.json.mapper.subtype.Cradle_JsonMapperImpl;
@@ -843,6 +848,59 @@ public class JsonbCompatibilityTest {
   public void testBaseType_jsonEquality() {
     Garage garage = GarageTest.createGarage();
     assertJsonEquals(Garage_JsonMapperImpl.INSTANCE.toJSON(garage), jsonb.toJson(garage));
+  }
+
+  // ========== Records ==========
+
+  @Test
+  public void testRecord_mapperToYasson() {
+    PersonRecord person = RecordTest.createPerson();
+    assertEquals(
+        person,
+        jsonb.fromJson(PersonRecord_JsonMapperImpl.INSTANCE.toJSON(person), PersonRecord.class));
+  }
+
+  @Test
+  public void testRecord_yassonToMapper() {
+    PersonRecord person = RecordTest.createPerson();
+    assertEquals(person, PersonRecord_JsonMapperImpl.INSTANCE.fromJSON(jsonb.toJson(person)));
+  }
+
+  @Test
+  public void testRecord_jsonEquality() {
+    PersonRecord person = RecordTest.createPerson();
+    assertJsonEquals(PersonRecord_JsonMapperImpl.INSTANCE.toJSON(person), jsonb.toJson(person));
+  }
+
+  @Test
+  public void testRecord_missingComponentsSameAsYasson() {
+    String json = "{\"first_name\":\"John\"}";
+    assertEquals(
+        jsonb.fromJson(json, PersonRecord.class),
+        PersonRecord_JsonMapperImpl.INSTANCE.fromJSON(json));
+  }
+
+  @Test
+  public void testRecord_explicitNullSameAsYasson() {
+    String json = "{\"first_name\":null,\"active\":null,\"tags\":null,\"address\":null}";
+    assertEquals(
+        jsonb.fromJson(json, PersonRecord.class),
+        PersonRecord_JsonMapperImpl.INSTANCE.fromJSON(json));
+  }
+
+  /** Yasson fails on null for a primitive component, the mapper sets the default value. */
+  @Test
+  public void testRecord_explicitNullForPrimitiveComponent() {
+    String json = "{\"age\":null,\"verified\":null}";
+    try {
+      jsonb.fromJson(json, PersonRecord.class);
+      fail("Yasson is expected to fail");
+    } catch (JsonbException expected) {
+      // Internal error: NullPointerException
+    }
+    assertEquals(
+        new PersonRecord(null, 0, null, false, null, null),
+        PersonRecord_JsonMapperImpl.INSTANCE.fromJSON(json));
   }
 
   // ========== Empty bean ==========

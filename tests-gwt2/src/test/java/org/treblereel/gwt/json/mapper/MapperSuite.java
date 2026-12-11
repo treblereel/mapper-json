@@ -73,6 +73,8 @@ import org.treblereel.gwt.json.mapper.nulls.DefaultsBeanTest;
 import org.treblereel.gwt.json.mapper.pojos.PojosTest;
 import org.treblereel.gwt.json.mapper.primitives.BeanTest;
 import org.treblereel.gwt.json.mapper.primitives.BooleanGetterSetterTest;
+import org.treblereel.gwt.json.mapper.records.RecordLanguageTest;
+import org.treblereel.gwt.json.mapper.records.RecordTest;
 import org.treblereel.gwt.json.mapper.subtype.CradleTest;
 import org.treblereel.gwt.json.mapper.subtype.GarageTest;
 import org.treblereel.gwt.json.mapper.subtype.PetShopArrayTest;
@@ -176,6 +178,10 @@ public class MapperSuite {
 
     // explicit null
     suite.addTestSuite(DefaultsBeanTest.class);
+
+    // records
+    suite.addTestSuite(RecordLanguageTest.class);
+    suite.addTestSuite(RecordTest.class);
 
     // subtype
     suite.addTestSuite(CradleTest.class);

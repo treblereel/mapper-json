@@ -17,6 +17,7 @@
 package org.treblereel.gwt.json.mapper.apt;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -168,6 +169,105 @@ public class GenerationProcessorTest {
   @Test
   public void testRawMap() throws IOException {
     assertMapError("java.util.Map", "a Map must declare its key and value types");
+  }
+
+  @Test
+  public void testRecord() throws IOException {
+    Result result =
+        compile(
+            "demo.Rec",
+            "package demo;\n"
+                + "import org.treblereel.gwt.json.mapper.annotation.JSONMapper;\n"
+                + "@JSONMapper\n"
+                + "public record Rec(String name, int age) {\n"
+                + "  public Rec(String name) { this(name, 0); }\n"
+                + "  public Rec(int age, String name) { this(name, age); }\n"
+                + "}\n");
+    assertTrue(String.join("\n", result.errors), result.success);
+
+    String deserializer = result.generated("demo/Rec_JsonDeserializerImpl.java");
+    assertTrue(
+        deserializer, deserializer.contains("AbstractCreatorBeanJsonDeserializer<demo.Rec>"));
+    assertTrue(deserializer, deserializer.contains("creatorParams.put(\"name\""));
+    assertTrue(deserializer, deserializer.contains("creatorParams.put(\"age\""));
+    assertFalse(deserializer, deserializer.contains("properties.put("));
+
+    String serializer = result.generated("demo/Rec_JsonSerializerImpl.java");
+    assertTrue(serializer, serializer.contains("bean.name()"));
+    assertTrue(serializer, serializer.contains("bean.age()"));
+  }
+
+  /** A hand written canonical constructor does not get the annotations of the components. */
+  @Test
+  public void testRecordWithExplicitCanonicalConstructor() throws IOException {
+    Result result =
+        compile(
+            "demo.Renamed",
+            "package demo;\n"
+                + "import jakarta.json.bind.annotation.JsonbProperty;\n"
+                + "import org.treblereel.gwt.json.mapper.annotation.JSONMapper;\n"
+                + "@JSONMapper\n"
+                + "public record Renamed(@JsonbProperty(\"first_name\") String firstName) {\n"
+                + "  public Renamed(String firstName) { this.firstName = firstName; }\n"
+                + "}\n");
+    assertTrue(String.join("\n", result.errors), result.success);
+
+    String deserializer = result.generated("demo/Renamed_JsonDeserializerImpl.java");
+    assertTrue(deserializer, deserializer.contains("creatorParams.put(\"first_name\""));
+    assertTrue(deserializer, deserializer.contains("params.get(\"first_name\")"));
+    assertFalse(deserializer, deserializer.contains("\"firstName\""));
+  }
+
+  /**
+   * The compiler copies only {@code @JsonbTypeDeserializer} onto the constructor parameter, the
+   * serializer must still be taken from the component.
+   */
+  @Test
+  public void testRecordWithCustomSerializer() throws IOException {
+    Result result =
+        compile(
+            "demo.Custom",
+            "package demo;\n"
+                + "import jakarta.json.bind.annotation.JsonbTypeDeserializer;\n"
+                + "import jakarta.json.bind.annotation.JsonbTypeSerializer;\n"
+                + "import jakarta.json.bind.serializer.DeserializationContext;\n"
+                + "import jakarta.json.bind.serializer.JsonbDeserializer;\n"
+                + "import jakarta.json.bind.serializer.JsonbSerializer;\n"
+                + "import jakarta.json.bind.serializer.SerializationContext;\n"
+                + "import jakarta.json.stream.JsonGenerator;\n"
+                + "import jakarta.json.stream.JsonParser;\n"
+                + "import org.treblereel.gwt.json.mapper.annotation.JSONMapper;\n"
+                + "@JSONMapper\n"
+                + "public record Custom(\n"
+                + "    @JsonbTypeSerializer(S.class) @JsonbTypeDeserializer(D.class) Foo foo) {}\n"
+                + "class Foo {}\n"
+                + "class S implements JsonbSerializer<Foo> {\n"
+                + "  public void serialize(Foo o, JsonGenerator g, SerializationContext c) {}\n"
+                + "}\n"
+                + "class D implements JsonbDeserializer<Foo> {\n"
+                + "  public Foo deserialize(\n"
+                + "      JsonParser p, DeserializationContext c, java.lang.reflect.Type t) {\n"
+                + "    return new Foo();\n"
+                + "  }\n"
+                + "}\n");
+    assertTrue(String.join("\n", result.errors), result.success);
+
+    String deserializer = result.generated("demo/Custom_JsonDeserializerImpl.java");
+    assertTrue(deserializer, deserializer.contains("new demo.D()"));
+    String serializer = result.generated("demo/Custom_JsonSerializerImpl.java");
+    assertTrue(serializer, serializer.contains("new demo.S()"));
+  }
+
+  @Test
+  public void testEmptyRecord() throws IOException {
+    Result result =
+        compile(
+            "demo.Empty",
+            "package demo;\n"
+                + "import org.treblereel.gwt.json.mapper.annotation.JSONMapper;\n"
+                + "@JSONMapper\n"
+                + "public record Empty() {}\n");
+    assertTrue(String.join("\n", result.errors), result.success);
   }
 
   private void assertMapError(String type, String message) throws IOException {

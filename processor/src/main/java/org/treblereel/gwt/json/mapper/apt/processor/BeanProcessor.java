@@ -17,7 +17,6 @@
 package org.treblereel.gwt.json.mapper.apt.processor;
 
 import com.google.auto.common.MoreTypes;
-import jakarta.json.bind.annotation.JsonbCreator;
 import jakarta.json.bind.annotation.JsonbTransient;
 import jakarta.json.bind.annotation.JsonbTypeInfo;
 import java.util.Collection;
@@ -229,16 +228,6 @@ public class BeanProcessor {
   }
 
   private boolean hasJsonbCreator(TypeElement type) {
-    for (ExecutableElement constructor : ElementFilter.constructorsIn(type.getEnclosedElements())) {
-      if (constructor.getAnnotation(JsonbCreator.class) != null) {
-        return true;
-      }
-    }
-    for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
-      if (method.getAnnotation(JsonbCreator.class) != null) {
-        return true;
-      }
-    }
-    return false;
+    return typeUtils.getCreator(type) != null;
   }
 }

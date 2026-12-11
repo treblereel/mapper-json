@@ -106,6 +106,7 @@ Supported data types:
 * beans, including inherited properties
 * arrays of all of the above
 * `List`, `ArrayList`, `LinkedList`, `Set`, `HashSet`, `LinkedHashSet`, `SortedSet`, `TreeSet`
+* records: the components are the properties, the canonical constructor creates the instance
 * `Map` with `String`, boxed primitive, `BigDecimal`, `BigInteger` or enum keys; it is written as a JSON object
 
 See [Differences from JSON-B](#differences-from-json-b) for what is not supported.
@@ -237,6 +238,16 @@ public class Person {
     }
     // getters
 }
+```
+
+### Records
+A record is mapped like any other bean. The annotations go on the components. A component that is missing in the JSON gets `null` or the default value of the primitive.
+
+```java
+@JSONMapper
+public record Person(@JsonbProperty("first_name") String firstName, int age) {}
+
+//{"age":30,"first_name":"John"}
 ```
 
 ### @JsonbNillable
