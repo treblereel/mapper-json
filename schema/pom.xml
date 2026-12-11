@@ -139,7 +139,7 @@
                         <path>
                             <groupId>org.treblereel.gwt.json.mapper</groupId>
                             <artifactId>processor</artifactId>
-                            <version>9999-SNAPSHOT</version>
+                            <version>${project.version}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>

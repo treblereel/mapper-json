@@ -1,0 +1,55 @@
+name: Release to Maven Central
+
+# Pushing a tag such as r0.14 publishes json-impl, common, processor and jsonschema-jsonb-generator 0.14.
+# The version comes from the tag; the POMs in the repository stay at the development version.
+on:
+  push:
+    tags: [ 'r[0-9]*' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Read the version from the tag
+      id: version
+      shell: bash
+      run: |
+        version="${GITHUB_REF_NAME#r}"
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+          echo "Tag $GITHUB_REF_NAME does not name a release version (expected r<major>.<minor>[.<patch>])" >&2
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: maven
+        server-id: central
+        server-username: CENTRAL_USERNAME
+        server-password: CENTRAL_PASSWORD
+        gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+        gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+    - name: Set the release version
+      run: mvn -B org.codehaus.mojo:versions-maven-plugin:2.18.0:set "-DnewVersion=${{ steps.version.outputs.version }}" "-DgenerateBackupPoms=false"
+
+    # The test modules are not published; they are covered by the "Java CI with Maven" workflow.
+    - name: Build, sign and publish
+      run: mvn -B -P release -pl .,json-impl,common,processor,schema deploy "-DautoPublish=true" "-DwaitUntil=published" "-DdeploymentName=mapper-json ${{ steps.version.outputs.version }}"
+      env:
+        CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+        CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+        MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
