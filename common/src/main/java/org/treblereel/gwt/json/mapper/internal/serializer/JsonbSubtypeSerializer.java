@@ -16,11 +16,16 @@
 
 package org.treblereel.gwt.json.mapper.internal.serializer;
 
+import jakarta.json.bind.JsonbException;
 import jakarta.json.bind.serializer.SerializationContext;
 import jakarta.json.stream.JsonGenerator;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Writes a {@code @JsonbTypeInfo} type: the alias of the subtype is written as the type key. An
+ * {@link Info} with a {@code null} alias stands for the base type itself.
+ */
 public class JsonbSubtypeSerializer<T> extends JsonSerializer<T> {
   private Map<Class, Info> types = new HashMap<>();
 
@@ -41,11 +46,11 @@ public class JsonbSubtypeSerializer<T> extends JsonSerializer<T> {
     Info info = types.get(obj.getClass());
     if (info != null) {
       JsonGenerator objBuilder = generator.writeStartObject(property);
-      objBuilder.write(typeFieldName, info.alias);
+      writeAlias(info, objBuilder);
       info.ser.serialize(obj, objBuilder, ctx);
       objBuilder.writeEnd();
     } else {
-      throw new IllegalArgumentException("Unable to find ser for " + obj.getClass());
+      throw unknownType(obj);
     }
   }
 
@@ -56,11 +61,25 @@ public class JsonbSubtypeSerializer<T> extends JsonSerializer<T> {
     }
     Info info = types.get(obj.getClass());
     if (info != null) {
-      generator.write(typeFieldName, info.alias);
+      writeAlias(info, generator);
       info.ser.serialize(obj, generator, ctx);
     } else {
-      throw new IllegalArgumentException("Unable to find ser for " + obj.getClass());
+      throw unknownType(obj);
     }
+  }
+
+  /** The base type has no alias, it is written without the type key, as JSON-B does. */
+  private void writeAlias(Info info, JsonGenerator generator) {
+    if (info.alias != null) {
+      generator.write(typeFieldName, info.alias);
+    }
+  }
+
+  private JsonbException unknownType(T obj) {
+    return new JsonbException(
+        "Unable to serialize "
+            + obj.getClass().getName()
+            + ": it is not listed as a @JsonbSubtype, the known types are resolved at compile time");
   }
 
   public static class Info {

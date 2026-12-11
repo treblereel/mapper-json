@@ -99,8 +99,15 @@ public class JsonGeneratorDecorator implements JsonGenerator {
     return this;
   }
 
+  /** A char is written as a JSON string, as JSON-B requires. */
+  public JsonGenerator write(String name, char value) {
+    builder.add(name, String.valueOf(value));
+    return this;
+  }
+
+  /** A Character is written as a JSON string, as JSON-B requires. */
   public JsonGenerator write(String name, Character value) {
-    if (value != null) builder.add(name, value);
+    if (value != null) builder.add(name, String.valueOf(value));
     return this;
   }
 

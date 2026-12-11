@@ -19,8 +19,11 @@ package org.treblereel.gwt.json.mapper.apt.utils;
 import com.github.javaparser.ast.CompilationUnit;
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
+import jakarta.json.bind.annotation.JsonbCreator;
 import jakarta.json.bind.annotation.JsonbTypeDeserializer;
 import jakarta.json.bind.annotation.JsonbTypeSerializer;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,11 +33,13 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.RecordComponentElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
@@ -68,93 +73,107 @@ public class TypeUtils {
     return boxedTypes;
   }
 
+  /**
+   * Returns the fields of the type and all its superclasses. Fields of a superclass go first, as
+   * JSON-B requires; a field redeclared in a subclass replaces the inherited one.
+   */
   public Collection<VariableElement> getAllFieldsIn(TypeElement type) {
-    Map<String, VariableElement> fields = new LinkedHashMap<>();
-    ElementFilter.fieldsIn(type.getEnclosedElements())
-        .forEach(field -> fields.put(field.getSimpleName().toString(), field));
+    Deque<TypeElement> hierarchy = new ArrayDeque<>();
+    TypeElement current = type;
+    while (current != null
+        && !current.getQualifiedName().contentEquals(Object.class.getCanonicalName())) {
+      hierarchy.push(current);
+      TypeMirror superclass = current.getSuperclass();
+      current =
+          superclass.getKind() == TypeKind.DECLARED
+              ? (TypeElement) ((DeclaredType) superclass).asElement()
+              : null;
+    }
 
-    List<TypeElement> alltypes = getSuperTypes(elements, type);
-    for (TypeElement atype : alltypes) {
-      ElementFilter.fieldsIn(atype.getEnclosedElements()).stream()
-          .filter(field -> !fields.containsKey(field.getSimpleName().toString()))
+    Map<String, VariableElement> fields = new LinkedHashMap<>();
+    for (TypeElement atype : hierarchy) {
+      ElementFilter.fieldsIn(atype.getEnclosedElements())
           .forEach(field -> fields.put(field.getSimpleName().toString(), field));
     }
     return fields.values();
   }
 
+  public boolean isRecord(TypeElement type) {
+    return type.getKind() == ElementKind.RECORD;
+  }
+
   /**
-   * see: typetools/checker-framework Determine all type elements for the classes and interfaces
-   * referenced in the extends/implements clauses of the given type element. TODO: can we learn from
-   * the implementation of com.sun.tools.javac.model.JavacElements.getAllMembers(TypeElement)?
+   * The constructor or the static factory method that creates the bean: the one annotated with
+   * {@code @JsonbCreator}, otherwise the canonical constructor of a record.
+   *
+   * @return null if the bean is created with its no-arg constructor and filled by setters
    */
-  public List<TypeElement> getSuperTypes(Elements elements, TypeElement type) {
-
-    List<TypeElement> superelems = new ArrayList<>();
-    if (type == null) {
-      return superelems;
-    }
-
-    // Set up a stack containing type, which is our starting point.
-    Deque<TypeElement> stack = new ArrayDeque<>();
-    stack.push(type);
-
-    while (!stack.isEmpty()) {
-      TypeElement current = stack.pop();
-
-      // For each direct supertype of the current type element, if it
-      // hasn't already been visited, push it onto the stack and
-      // add it to our superelems set.
-      TypeMirror supertypecls = current.getSuperclass();
-      if (supertypecls.getKind() != TypeKind.NONE) {
-        TypeElement supercls = (TypeElement) ((DeclaredType) supertypecls).asElement();
-        if (!superelems.contains(supercls)) {
-          stack.push(supercls);
-          superelems.add(supercls);
-        }
-      }
-      for (TypeMirror supertypeitf : current.getInterfaces()) {
-        TypeElement superitf = (TypeElement) ((DeclaredType) supertypeitf).asElement();
-        if (!superelems.contains(superitf)) {
-          stack.push(superitf);
-          superelems.add(superitf);
-        }
+  public ExecutableElement getCreator(TypeElement type) {
+    for (ExecutableElement constructor : ElementFilter.constructorsIn(type.getEnclosedElements())) {
+      if (constructor.getAnnotation(JsonbCreator.class) != null) {
+        return constructor;
       }
     }
-
-    // Include java.lang.Object as implicit superclass for all classes and interfaces.
-    TypeElement jlobject = elements.getTypeElement(Object.class.getCanonicalName());
-    if (!superelems.contains(jlobject)) {
-      superelems.add(jlobject);
+    for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+      if (method.getAnnotation(JsonbCreator.class) != null) {
+        return method;
+      }
     }
+    return isRecord(type) ? getCanonicalConstructor(type) : null;
+  }
 
-    return Collections.unmodifiableList(superelems);
+  /** The constructor of a record whose parameters are its components, in the declared order. */
+  public ExecutableElement getCanonicalConstructor(TypeElement record) {
+    List<? extends RecordComponentElement> components = record.getRecordComponents();
+    for (ExecutableElement constructor :
+        ElementFilter.constructorsIn(record.getEnclosedElements())) {
+      List<? extends VariableElement> parameters = constructor.getParameters();
+      if (parameters.size() != components.size()) {
+        continue;
+      }
+      boolean canonical = true;
+      for (int i = 0; i < parameters.size() && canonical; i++) {
+        canonical = types.isSameType(parameters.get(i).asType(), components.get(i).asType());
+      }
+      if (canonical) {
+        return constructor;
+      }
+    }
+    throw new GenerationException("Unable to find the canonical constructor of " + record, record);
   }
 
   public boolean hasGetter(VariableElement variable) {
-    return getGetter(variable) != null;
+    return findGetter(variable).isPresent();
   }
 
   public ExecutableElement getGetter(VariableElement variable) {
-    List<String> method = compileGetterMethodName(variable);
-    return MoreElements.asType(variable.getEnclosingElement()).getEnclosedElements().stream()
-        .filter(e -> e.getKind().equals(ElementKind.METHOD))
-        .filter(e -> method.contains(e.getSimpleName().toString()))
-        .filter(e -> !e.getModifiers().contains(Modifier.PRIVATE))
-        .filter(e -> !e.getModifiers().contains(Modifier.STATIC))
-        .map(MoreElements::asExecutable)
-        .filter(elm -> elm.getParameters().isEmpty())
-        .filter(elm -> types.isSameType(elm.getReturnType(), variable.asType()))
-        .findFirst()
+    return findGetter(variable)
         .orElseThrow(
             () ->
                 new GenerationException(
                     String.format(
                         "Unable to find suitable getter for %s.%s",
-                        variable.getEnclosingElement(), variable.getSimpleName())));
+                        variable.getEnclosingElement(), variable.getSimpleName()),
+                    variable));
+  }
+
+  private Optional<ExecutableElement> findGetter(VariableElement variable) {
+    List<String> method = compileGetterMethodName(variable);
+    return ElementFilter.methodsIn(variable.getEnclosingElement().getEnclosedElements()).stream()
+        .filter(e -> method.contains(e.getSimpleName().toString()))
+        .filter(e -> !e.getModifiers().contains(Modifier.PRIVATE))
+        .filter(e -> !e.getModifiers().contains(Modifier.STATIC))
+        .filter(elm -> elm.getParameters().isEmpty())
+        .filter(elm -> types.isSameType(elm.getReturnType(), variable.asType()))
+        .findFirst();
   }
 
   public List<String> compileGetterMethodName(VariableElement variable) {
     String varName = variable.getSimpleName().toString();
+    if (variable.getEnclosingElement().getKind() == ElementKind.RECORD) {
+      // the accessor of a record component is named after the component
+      return Collections.singletonList(varName);
+    }
     boolean isBoolean = isBoolean(variable);
     List<String> result = new ArrayList<>();
     result.add("get" + capitalize(varName));
@@ -165,37 +184,29 @@ public class TypeUtils {
   }
 
   public boolean hasSetter(VariableElement variable) {
-    return getSetter(variable) != null;
+    return findSetter(variable).isPresent();
   }
 
   public ExecutableElement getSetter(VariableElement variable) {
-    String method = compileSetterMethodName(variable);
-    return MoreElements.asType(variable.getEnclosingElement()).getEnclosedElements().stream()
-        .filter(e -> e.getKind().equals(ElementKind.METHOD))
-        .filter(e -> e.toString().equals(method))
-        .filter(e -> !e.getModifiers().contains(Modifier.PRIVATE))
-        .filter(e -> !e.getModifiers().contains(Modifier.STATIC))
-        .map(MoreElements::asExecutable)
-        .filter(elm -> elm.getParameters().size() == 1)
-        .filter(elm -> types.isSameType(elm.getParameters().get(0).asType(), variable.asType()))
-        .findFirst()
+    return findSetter(variable)
         .orElseThrow(
             () ->
                 new GenerationException(
                     String.format(
                         "Unable to find suitable setter for %s.%s",
-                        variable.getEnclosingElement(), variable.getSimpleName())));
+                        variable.getEnclosingElement(), variable.getSimpleName()),
+                    variable));
   }
 
-  private String compileSetterMethodName(VariableElement variable) {
-    String varName = variable.getSimpleName().toString();
-    StringBuffer sb = new StringBuffer();
-    sb.append("set");
-    sb.append(capitalize(varName));
-    sb.append("(");
-    sb.append(variable.asType());
-    sb.append(")");
-    return sb.toString();
+  private Optional<ExecutableElement> findSetter(VariableElement variable) {
+    String method = "set" + capitalize(variable.getSimpleName().toString());
+    return ElementFilter.methodsIn(variable.getEnclosingElement().getEnclosedElements()).stream()
+        .filter(e -> e.getSimpleName().contentEquals(method))
+        .filter(e -> !e.getModifiers().contains(Modifier.PRIVATE))
+        .filter(e -> !e.getModifiers().contains(Modifier.STATIC))
+        .filter(elm -> elm.getParameters().size() == 1)
+        .filter(elm -> types.isSameType(elm.getParameters().get(0).asType(), variable.asType()))
+        .findFirst();
   }
 
   public boolean isBoxedType(TypeMirror type) {
@@ -203,7 +214,17 @@ public class TypeUtils {
   }
 
   public boolean isBoxedTypeOrString(TypeMirror type) {
-    return boxedTypes.isBoxedType(type) || boxedTypes.isString(type);
+    return boxedTypes.isBoxedType(type) || boxedTypes.isString(type) || isBigNumber(type);
+  }
+
+  /** {@link java.math.BigDecimal} and {@link java.math.BigInteger} are written as JSON numbers. */
+  public boolean isBigNumber(TypeMirror type) {
+    return isSameType(type, BigDecimal.class) || isSameType(type, BigInteger.class);
+  }
+
+  private boolean isSameType(TypeMirror type, Class<?> clazz) {
+    return type.getKind() == TypeKind.DECLARED
+        && types.isSameType(type, elements.getTypeElement(clazz.getCanonicalName()).asType());
   }
 
   public boolean isBoolean(VariableElement variable) {

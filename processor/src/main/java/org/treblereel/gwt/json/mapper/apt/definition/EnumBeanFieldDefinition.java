@@ -23,6 +23,7 @@ import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.expr.CastExpr;
 import com.github.javaparser.ast.expr.Expression;
+import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.NullLiteralExpr;
@@ -50,18 +51,15 @@ public class EnumBeanFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new CastExpr()
-                    .setType(new ClassOrInterfaceType().setName(field.getType().toString()))
-                    .setExpression(
-                        new MethodCallExpr(this.getDeserializerCreationExpr(cu), "deserialize")
-                            .addArgument(
-                                new MethodCallExpr(new NameExpr("jsonObject"), "getJsonString")
-                                    .addArgument(new StringLiteralExpr(field.getName())))
-                            .addArgument(new NameExpr("ctx")))));
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
+    return new CastExpr()
+        .setType(new ClassOrInterfaceType().setName(field.getType().toString()))
+        .setExpression(
+            new MethodCallExpr(this.getDeserializerCreationExpr(cu), "deserialize")
+                .addArgument(
+                    new MethodCallExpr(new NameExpr("jsonObject"), "getJsonString")
+                        .addArgument(new StringLiteralExpr(field.getName())))
+                .addArgument(new NameExpr("ctx")));
   }
 
   @Override
@@ -81,8 +79,21 @@ public class EnumBeanFieldDefinition extends FieldDefinition {
     return enumName;
   }
 
+  /** Shared {@code EnumJsonSerializer} of the enum. */
   public Expression getSerializerCreationExpr(CompilationUnit cu) {
     cu.addImport(EnumJsonSerializer.class);
+    ObjectCreationExpr ser =
+        new ObjectCreationExpr()
+            .setType(
+                new ClassOrInterfaceType()
+                    .setName(EnumJsonSerializer.class.getSimpleName())
+                    .setTypeArguments(new ClassOrInterfaceType().setName(property.toString())))
+            .addArgument(getToStringFunction(cu));
+    return share(cu, ser);
+  }
+
+  /** {@code Function<E, String>} that maps a constant to its JSON name. */
+  public ObjectCreationExpr getToStringFunction(CompilationUnit cu) {
     cu.addImport(Function.class);
 
     NodeList<BodyDeclaration<?>> anonymousClassBody = new NodeList<>();
@@ -128,23 +139,26 @@ public class EnumBeanFieldDefinition extends FieldDefinition {
         .getBody()
         .ifPresent(body -> body.addAndGetStatement(new ReturnStmt(new NullLiteralExpr())));
 
-    ObjectCreationExpr ser =
-        new ObjectCreationExpr()
-            .setType(new ClassOrInterfaceType().setName(EnumJsonSerializer.class.getSimpleName()))
-            .addArgument(function);
-    return ser;
+    return function;
   }
 
+  /** Shared {@code EnumJsonDeserializer} of the enum. */
   public Expression getDeserializerCreationExpr(CompilationUnit cu) {
     cu.addImport(EnumJsonDeserializer.class);
-    cu.addImport(Function.class);
-    cu.addImport(MoreTypes.asTypeElement(this.property).getQualifiedName().toString());
-
     ObjectCreationExpr deser =
         new ObjectCreationExpr()
-            .setType(new ClassOrInterfaceType().setName(EnumJsonDeserializer.class.getSimpleName()))
-            .addArgument(
-                MoreTypes.asTypeElement(this.property).getSimpleName().toString() + ".class");
+            .setType(
+                new ClassOrInterfaceType()
+                    .setName(EnumJsonDeserializer.class.getSimpleName())
+                    .setTypeArguments(new ClassOrInterfaceType().setName(property.toString())))
+            .addArgument(new FieldAccessExpr(new NameExpr(property.toString()), "class"))
+            .addArgument(getFromStringFunction(cu));
+    return share(cu, deser);
+  }
+
+  /** {@code Function<String, E>} that maps a JSON name to the constant, or to null. */
+  public ObjectCreationExpr getFromStringFunction(CompilationUnit cu) {
+    cu.addImport(Function.class);
 
     NodeList<BodyDeclaration<?>> anonymousClassBody = new NodeList<>();
     NodeList<Type> typeArguments = new NodeList<>();
@@ -189,7 +203,6 @@ public class EnumBeanFieldDefinition extends FieldDefinition {
         .getBody()
         .ifPresent(body -> body.addAndGetStatement(new ReturnStmt(new NullLiteralExpr())));
 
-    deser.addArgument(function);
-    return deser;
+    return function;
   }
 }

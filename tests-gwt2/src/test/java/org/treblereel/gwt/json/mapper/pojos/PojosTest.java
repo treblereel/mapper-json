@@ -50,7 +50,7 @@ public class PojosTest extends GWTTestCase {
     BeanTwo two = new BeanTwo();
     bean.setBeanTwo(two);
 
-    assertEquals("{\"name\":\"name\",\"value\":\"value\",\"beanTwo\":{}}", mapper.toJSON(bean));
+    assertEquals("{\"beanTwo\":{},\"name\":\"name\",\"value\":\"value\"}", mapper.toJSON(bean));
     assertEquals(bean, mapper.fromJSON(mapper.toJSON(bean)));
   }
 
@@ -69,7 +69,7 @@ public class PojosTest extends GWTTestCase {
     two.setAddress("qwerty_asdfgh");
 
     assertEquals(
-        "{\"name\":\"name\",\"value\":\"value\",\"beanTwo\":{\"name\":\"simple_name\",\"age\":8888,\"address\":\"qwerty_asdfgh\"}}",
+        "{\"beanTwo\":{\"address\":\"qwerty_asdfgh\",\"age\":8888,\"name\":\"simple_name\"},\"name\":\"name\",\"value\":\"value\"}",
         mapper.toJSON(bean));
   }
 
@@ -92,7 +92,7 @@ public class PojosTest extends GWTTestCase {
     two.setBeanThree(three);
 
     assertEquals(
-        "{\"name\":\"name\",\"value\":\"value\",\"beanTwo\":{\"name\":\"simple_name\",\"age\":8888,\"address\":\"qwerty_asdfgh\",\"beanThree\":{\"id\":\"ID\"}}}",
+        "{\"beanTwo\":{\"address\":\"qwerty_asdfgh\",\"age\":8888,\"beanThree\":{\"id\":\"ID\"},\"name\":\"simple_name\"},\"name\":\"name\",\"value\":\"value\"}",
         mapper.toJSON(bean));
   }
 }

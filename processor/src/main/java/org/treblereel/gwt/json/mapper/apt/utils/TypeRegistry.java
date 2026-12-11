@@ -35,6 +35,7 @@ import javax.lang.model.util.Types;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
 import org.treblereel.gwt.json.mapper.apt.exception.TypeDeserializerNotFoundException;
 import org.treblereel.gwt.json.mapper.apt.exception.TypeMapperNotFoundException;
+import org.treblereel.gwt.json.mapper.apt.exception.TypeSerializerNotFoundException;
 import org.treblereel.gwt.json.mapper.internal.deserializer.BaseNumberJsonDeserializer.BigDecimalJsonDeserializer;
 import org.treblereel.gwt.json.mapper.internal.deserializer.BaseNumberJsonDeserializer.BigIntegerJsonDeserializer;
 import org.treblereel.gwt.json.mapper.internal.deserializer.BaseNumberJsonDeserializer.ByteJsonDeserializer;
@@ -113,7 +114,7 @@ public class TypeRegistry {
     if (buildIn.containsKey(typeName)) {
       return get(typeName).serializer;
     }
-    throw new TypeDeserializerNotFoundException(typeName);
+    throw new TypeSerializerNotFoundException(typeName);
   }
 
   public TypeElement getDeserializer(TypeMirror typeMirror) {
@@ -414,9 +415,13 @@ public class TypeRegistry {
 
     @Override
     public String toString() {
-      return "ClassMapper{" + "clazz='" + clazz + '\'' + ", serializer=" + serializer != null
-          ? serializer.toString()
-          : "" + ", deserializer=" + deserializer != null ? deserializer.toString() : "" + '}';
+      return "ClassMapper{clazz='"
+          + clazz
+          + "', serializer="
+          + (serializer != null ? serializer.toString() : "")
+          + ", deserializer="
+          + (deserializer != null ? deserializer.toString() : "")
+          + '}';
     }
   }
 }

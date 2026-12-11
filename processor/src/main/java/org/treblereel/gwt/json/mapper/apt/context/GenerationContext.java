@@ -16,9 +16,12 @@
 package org.treblereel.gwt.json.mapper.apt.context;
 
 import com.google.auto.common.MoreTypes;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.TypeElement;
@@ -37,11 +40,23 @@ public class GenerationContext {
   private final ProcessingEnvironment processingEnv;
   private final TypeRegistry typeRegistry;
   private final TypeUtils typeUtils;
-  private final Map<TypeMirror, BeanDefinition> beans = new ConcurrentHashMap<>();
+  // keyed by the qualified name: TypeMirror has no equals/hashCode contract, the insertion order
+  // keeps the generation deterministic
+  private final Map<String, BeanDefinition> beans = new LinkedHashMap<>();
 
   private final FieldDefinitionFactory fieldDefinitionFactory;
 
+  private final String generationDate;
+
   public GenerationContext(RoundEnvironment roundEnvironment, ProcessingEnvironment processingEnv) {
+    this(roundEnvironment, processingEnv, now());
+  }
+
+  public GenerationContext(
+      RoundEnvironment roundEnvironment,
+      ProcessingEnvironment processingEnv,
+      String generationDate) {
+    this.generationDate = generationDate;
     this.processingEnv = processingEnv;
     this.roundEnvironment = roundEnvironment;
     this.typeRegistry = new TypeRegistry(this);
@@ -66,20 +81,12 @@ public class GenerationContext {
   }
 
   public BeanDefinition getBeanDefinition(TypeMirror type) {
-    if (beans.containsKey(type)) {
-      return beans.get(type);
-    } else {
-      BeanDefinition beanDefinition = new BeanDefinition(MoreTypes.asTypeElement(type), this);
-      beans.put(type, beanDefinition);
-      return beanDefinition;
-    }
+    return addBeanDefinition(MoreTypes.asTypeElement(type));
   }
 
-  public void addBeanDefinition(TypeElement type) {
-    if (!beans.containsKey(type.asType())) {
-      BeanDefinition beanDefinition = new BeanDefinition(type, this);
-      beans.put(type.asType(), beanDefinition);
-    }
+  public BeanDefinition addBeanDefinition(TypeElement type) {
+    return beans.computeIfAbsent(
+        type.getQualifiedName().toString(), name -> new BeanDefinition(type, this));
   }
 
   public Collection<BeanDefinition> getBeans() {
@@ -88,5 +95,16 @@ public class GenerationContext {
 
   public FieldDefinitionFactory getFieldDefinitionFactory() {
     return fieldDefinitionFactory;
+  }
+
+  /** ISO-8601 time of the compilation, written to {@code @Generated(date = ...)}. */
+  public String getGenerationDate() {
+    return generationDate;
+  }
+
+  public static String now() {
+    return OffsetDateTime.now()
+        .truncatedTo(ChronoUnit.SECONDS)
+        .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
   }
 }

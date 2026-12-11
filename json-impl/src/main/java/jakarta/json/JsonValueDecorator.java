@@ -115,7 +115,18 @@ public class JsonValueDecorator {
     }
 
     public Character getCharacter() {
+      // JSON-B writes a character as a string; a number is accepted for older documents
+      if ("string".equals(Js.typeof(delegate.__holder__))) {
+        return firstChar(Js.asString(delegate.__holder__));
+      }
       return (char) Double.valueOf(new JsNumber(delegate).valueOf()).intValue();
+    }
+
+    protected static Character firstChar(String value) {
+      if (value.length() != 1) {
+        throw new JsonException("Unable to read a character from \"" + value + "\"");
+      }
+      return value.charAt(0);
     }
 
     public String getString() {
@@ -189,6 +200,9 @@ public class JsonValueDecorator {
     @Override
     @GwtIncompatible
     public Character getCharacter() {
+      if (delegate instanceof JsonString) {
+        return firstChar(((JsonString) delegate).getString());
+      }
       return (char) ((JsonNumber) delegate).intValue();
     }
 

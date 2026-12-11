@@ -22,6 +22,7 @@ import org.treblereel.gwt.json.mapper.annotations.creator.CreatorMixedBeanTest;
 import org.treblereel.gwt.json.mapper.annotations.creator.CreatorSimpleBeanTest;
 import org.treblereel.gwt.json.mapper.annotations.creator.CreatorStaticFactoryBeanTest;
 import org.treblereel.gwt.json.mapper.annotations.creator.CreatorWithBoxedBeanTest;
+import org.treblereel.gwt.json.mapper.annotations.creator.CreatorWithCollectionsBeanTest;
 import org.treblereel.gwt.json.mapper.annotations.creator.CreatorWithEnumBeanTest;
 import org.treblereel.gwt.json.mapper.annotations.creator.CreatorWithNestedBeanTest;
 import org.treblereel.gwt.json.mapper.annotations.customserdeser.ArrayCustomSerTest;
@@ -53,6 +54,7 @@ import org.treblereel.gwt.json.mapper.annotations.propertyorder.JsonbPropertyOrd
 import org.treblereel.gwt.json.mapper.array.ArrayBoxedBeanTest;
 import org.treblereel.gwt.json.mapper.array.ArrayOfPrimitivesBeanTest;
 import org.treblereel.gwt.json.mapper.array.PojoArrayTest;
+import org.treblereel.gwt.json.mapper.bignumber.BigNumberBeanTest;
 import org.treblereel.gwt.json.mapper.boxed.BoxedBeanTest;
 import org.treblereel.gwt.json.mapper.chainedsetters.MyBeanTest;
 import org.treblereel.gwt.json.mapper.collections.list.BoxedTypesTest;
@@ -63,11 +65,18 @@ import org.treblereel.gwt.json.mapper.collections.set.SortedSetTest;
 import org.treblereel.gwt.json.mapper.collections.set.TreeSetTest;
 import org.treblereel.gwt.json.mapper.cornercases.UnexpectedJsonValueTest;
 import org.treblereel.gwt.json.mapper.enums.MyBeanWithEnumTest;
+import org.treblereel.gwt.json.mapper.inheritance.ChildBeanTest;
 import org.treblereel.gwt.json.mapper.inner.InnerClassTest;
+import org.treblereel.gwt.json.mapper.map.MapAdvancedBeanTest;
+import org.treblereel.gwt.json.mapper.map.MapBeanTest;
+import org.treblereel.gwt.json.mapper.nulls.DefaultsBeanTest;
 import org.treblereel.gwt.json.mapper.pojos.PojosTest;
 import org.treblereel.gwt.json.mapper.primitives.BeanTest;
 import org.treblereel.gwt.json.mapper.primitives.BooleanGetterSetterTest;
+import org.treblereel.gwt.json.mapper.records.RecordLanguageTest;
+import org.treblereel.gwt.json.mapper.records.RecordTest;
 import org.treblereel.gwt.json.mapper.subtype.CradleTest;
+import org.treblereel.gwt.json.mapper.subtype.GarageTest;
 import org.treblereel.gwt.json.mapper.subtype.PetShopArrayTest;
 import org.treblereel.gwt.json.mapper.subtype.PetShopTest;
 import org.treblereel.gwt.json.mapper.transitive.BeanWithTransientFieldsTest;
@@ -84,6 +93,7 @@ public class MapperSuite {
     suite.addTestSuite(CreatorWithBoxedBeanTest.class);
     suite.addTestSuite(CreatorWithEnumBeanTest.class);
     suite.addTestSuite(CreatorWithNestedBeanTest.class);
+    suite.addTestSuite(CreatorWithCollectionsBeanTest.class);
 
     // annotations.customserdeser
     suite.addTestSuite(ArrayCustomSerTest.class);
@@ -126,6 +136,9 @@ public class MapperSuite {
     suite.addTestSuite(ArrayOfPrimitivesBeanTest.class);
     suite.addTestSuite(PojoArrayTest.class);
 
+    // bignumber
+    suite.addTestSuite(BigNumberBeanTest.class);
+
     // boxed
     suite.addTestSuite(BoxedBeanTest.class);
 
@@ -146,8 +159,15 @@ public class MapperSuite {
     // enums
     suite.addTestSuite(MyBeanWithEnumTest.class);
 
+    // inheritance
+    suite.addTestSuite(ChildBeanTest.class);
+
     // inner
     suite.addTestSuite(InnerClassTest.class);
+
+    // map
+    suite.addTestSuite(MapAdvancedBeanTest.class);
+    suite.addTestSuite(MapBeanTest.class);
 
     // pojos
     suite.addTestSuite(PojosTest.class);
@@ -156,8 +176,16 @@ public class MapperSuite {
     suite.addTestSuite(BeanTest.class);
     suite.addTestSuite(BooleanGetterSetterTest.class);
 
+    // explicit null
+    suite.addTestSuite(DefaultsBeanTest.class);
+
+    // records
+    suite.addTestSuite(RecordLanguageTest.class);
+    suite.addTestSuite(RecordTest.class);
+
     // subtype
     suite.addTestSuite(CradleTest.class);
+    suite.addTestSuite(GarageTest.class);
     suite.addTestSuite(PetShopArrayTest.class);
     suite.addTestSuite(PetShopTest.class);
 

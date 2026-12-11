@@ -139,13 +139,13 @@ public class GwtArrayJsonGenerator extends JsonGeneratorDecorator implements Jso
 
   @Override
   public JsonGenerator write(BigDecimal value) {
-    array.push(value);
+    array.push(value == null ? null : (Object) value.doubleValue());
     return this;
   }
 
   @Override
   public JsonGenerator write(BigInteger value) {
-    array.push(value);
+    array.push(value == null ? null : (Object) value.doubleValue());
     return this;
   }
 
@@ -205,13 +205,13 @@ public class GwtArrayJsonGenerator extends JsonGeneratorDecorator implements Jso
 
   @Override
   public JsonArrayBuilder add(BigDecimal value) {
-    array.push(value);
+    array.push(value == null ? null : (Object) value.doubleValue());
     return this;
   }
 
   @Override
   public JsonArrayBuilder add(BigInteger value) {
-    array.push(value);
+    array.push(value == null ? null : (Object) value.doubleValue());
     return this;
   }
 

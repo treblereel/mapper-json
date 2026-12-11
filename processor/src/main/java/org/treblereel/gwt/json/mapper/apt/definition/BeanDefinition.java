@@ -17,22 +17,25 @@
 package org.treblereel.gwt.json.mapper.apt.definition;
 
 import com.google.auto.common.MoreElements;
-import jakarta.json.bind.annotation.JsonbCreator;
-import jakarta.json.bind.annotation.JsonbProperty;
 import jakarta.json.bind.annotation.JsonbPropertyOrder;
 import jakarta.json.bind.annotation.JsonbTransient;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.util.ElementFilter;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
 
 public class BeanDefinition {
@@ -45,36 +48,59 @@ public class BeanDefinition {
     this.context = generationContext;
   }
 
+  /**
+   * Properties in the order they are written: the ones listed in {@code @JsonbPropertyOrder} go
+   * first, the rest follow in the JSON-B default order.
+   */
   public Stream<PropertyDefinition> getPropertyDefinitionsAsStream() {
     boolean hasCreator = hasJsonbCreator();
-    Stream<VariableElement> asStream =
+    List<PropertyDefinition> properties =
         context.getTypeUtils().getAllFieldsIn(element).stream()
             .filter(field -> !field.getModifiers().contains(Modifier.STATIC))
             .filter(field -> hasCreator || !field.getModifiers().contains(Modifier.FINAL))
             .filter(field -> !field.getModifiers().contains(Modifier.TRANSIENT))
-            .filter(field -> field.getAnnotation(JsonbTransient.class) == null);
+            .filter(field -> field.getAnnotation(JsonbTransient.class) == null)
+            .map(field -> new PropertyDefinition(field, context))
+            .sorted(DEFAULT_ORDER)
+            .collect(Collectors.toList());
 
-    if (element.getAnnotation(JsonbPropertyOrder.class) != null
-        && element.getAnnotation(JsonbPropertyOrder.class).value() != null) {
-      LinkedHashSet properties = new LinkedHashSet<>();
-      String[] order = element.getAnnotation(JsonbPropertyOrder.class).value();
-      Map<String, PropertyDefinition> asMap =
-          asStream.collect(
-              Collectors.toMap(
-                  variableElement -> variableElement.getSimpleName().toString(),
-                  variableElement -> new PropertyDefinition(variableElement, context),
-                  (o1, o2) -> o1,
-                  java.util.LinkedHashMap::new));
-
-      for (String s : order) {
-        if (asMap.containsKey(s)) {
-          properties.add(asMap.remove(s));
-        }
-      }
-      properties.addAll(asMap.values());
+    JsonbPropertyOrder propertyOrder = element.getAnnotation(JsonbPropertyOrder.class);
+    if (propertyOrder == null) {
       return properties.stream();
     }
-    return asStream.map(field -> new PropertyDefinition(field, context));
+    Map<String, PropertyDefinition> byFieldName = new LinkedHashMap<>();
+    properties.forEach(
+        property ->
+            byFieldName.putIfAbsent(
+                property.getVariableElement().getSimpleName().toString(), property));
+    List<PropertyDefinition> ordered = new ArrayList<>();
+    for (String name : propertyOrder.value()) {
+      PropertyDefinition property = byFieldName.remove(name);
+      if (property != null) {
+        ordered.add(property);
+      }
+    }
+    ordered.addAll(byFieldName.values());
+    return ordered.stream();
+  }
+
+  /**
+   * The JSON-B default order: properties of a superclass go before the ones of a subclass, within a
+   * class they are sorted lexicographically by the JSON name.
+   */
+  private static final Comparator<PropertyDefinition> DEFAULT_ORDER =
+      Comparator.<PropertyDefinition>comparingInt(
+              property -> depth(property.getVariableElement().getEnclosingElement()))
+          .thenComparing(PropertyDefinition::getName);
+
+  private static int depth(Element type) {
+    int depth = 0;
+    while (type instanceof TypeElement
+        && ((TypeElement) type).getSuperclass().getKind() == TypeKind.DECLARED) {
+      type = ((DeclaredType) ((TypeElement) type).getSuperclass()).asElement();
+      depth++;
+    }
+    return depth;
   }
 
   public String getPackageQualifiedName() {
@@ -89,19 +115,9 @@ public class BeanDefinition {
     return getJsonbCreator() != null;
   }
 
+  /** The {@code @JsonbCreator} of the bean or the canonical constructor of a record. */
   public ExecutableElement getJsonbCreator() {
-    for (ExecutableElement constructor :
-        ElementFilter.constructorsIn(element.getEnclosedElements())) {
-      if (constructor.getAnnotation(JsonbCreator.class) != null) {
-        return constructor;
-      }
-    }
-    for (ExecutableElement method : ElementFilter.methodsIn(element.getEnclosedElements())) {
-      if (method.getAnnotation(JsonbCreator.class) != null) {
-        return method;
-      }
-    }
-    return null;
+    return context.getTypeUtils().getCreator(element);
   }
 
   public Set<String> getCreatorParameterNames() {
@@ -111,12 +127,7 @@ public class BeanDefinition {
     }
     Set<String> names = new HashSet<>();
     for (VariableElement param : creator.getParameters()) {
-      JsonbProperty prop = param.getAnnotation(JsonbProperty.class);
-      if (prop != null && !prop.value().isEmpty()) {
-        names.add(prop.value());
-      } else {
-        names.add(param.getSimpleName().toString());
-      }
+      names.add(new PropertyDefinition(param, context).getName());
     }
     return names;
   }

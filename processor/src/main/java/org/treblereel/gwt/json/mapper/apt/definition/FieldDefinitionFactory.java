@@ -52,6 +52,8 @@ public class FieldDefinitionFactory {
       result = new ArrayBeanFieldDefinition(property, context);
     } else if (MoreTypes.asElement(property).getKind().equals(ElementKind.ENUM)) {
       result = new EnumBeanFieldDefinition(property, context);
+    } else if (typeUtils.isAssignableFrom(property, Map.class)) {
+      result = new MapFieldDefinition(property, context);
     } else if (MoreTypes.asTypeElement(type).getAnnotation(JsonbTypeInfo.class) != null) {
       result = new JsonbTypeSerFieldDefinition(type, context);
     } else if (context.getTypeUtils().isIterable(property)) {

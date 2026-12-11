@@ -26,7 +26,6 @@ import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.Statement;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.google.auto.common.MoreTypes;
-import jakarta.json.bind.annotation.JsonbTypeInfo;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
@@ -41,73 +40,34 @@ public class CollectionsFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
     TypeElement deserializer =
         context
             .getTypeRegistry()
             .getDeserializer(context.getProcessingEnv().getTypeUtils().erasure(property));
-
     cu.addImport(deserializer.getQualifiedName().toString());
+
     TypeMirror typeMirror = MoreTypes.asDeclared(field.getType()).getTypeArguments().get(0);
-
-    Expression deser;
-    if (context.getTypeRegistry().has(typeMirror)) {
-      deser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeRegistry()
-                      .getDeserializer(typeMirror)
-                      .getQualifiedName()
-                      .toString());
-
-    } else if (context.getTypeUtils().isJsonbTypeSerializer(field.getVariableElement())) {
-      deser =
-          new JsonbTypeSerFieldDefinition(typeMirror, context)
-              .getFieldDeserializerCreationExpr(field, cu);
-    } else if (MoreTypes.asTypeElement(typeMirror).getAnnotation(JsonbTypeInfo.class) != null) {
-      deser =
-          new JsonbTypeInfoDefinition(
-                  MoreTypes.asTypeElement(typeMirror).getAnnotation(JsonbTypeInfo.class),
-                  typeMirror,
-                  context)
-              .getDeserializerCreationExpr(typeMirror, cu);
-    } else if (MoreTypes.asTypeElement(typeMirror).getKind().equals(ElementKind.ENUM)) {
-      deser = new EnumBeanFieldDefinition(typeMirror, context).getDeserializerCreationExpr(cu);
-    } else {
-      deser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeUtils()
-                      .getJsonDeserializerImplQualifiedName(
-                          MoreTypes.asTypeElement(typeMirror), cu));
-    }
+    Expression deser = getElementDeserializer(typeMirror, field, cu);
 
     ClassOrInterfaceType type = new ClassOrInterfaceType();
     type.setName(deserializer.getSimpleName().toString());
     type.setTypeArguments(new ClassOrInterfaceType().setName(typeMirror.toString()));
-    ObjectCreationExpr deserializerCreationExpr = new ObjectCreationExpr();
-    deserializerCreationExpr.setType(type);
+    ObjectCreationExpr creation = new ObjectCreationExpr().setType(type).addArgument(deser);
 
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new MethodCallExpr(deserializerCreationExpr.addArgument(deser), "deserialize")
-                    .addArgument(
-                        new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
-                            .addArgument(new StringLiteralExpr(field.getName())))
-                    .addArgument(new NameExpr("ctx"))));
+    return new MethodCallExpr(shareIfElementShared(cu, creation, deser), "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
+                .addArgument(new StringLiteralExpr(field.getName())))
+        .addArgument(new NameExpr("ctx"));
   }
 
   @Override
   public Statement getFieldSerializer(PropertyDefinition field, CompilationUnit cu) {
-    ObjectCreationExpr serializerCreationExpr = new ObjectCreationExpr();
-    ClassOrInterfaceType type = new ClassOrInterfaceType();
     TypeMirror typeMirror = MoreTypes.asDeclared(field.getType()).getTypeArguments().get(0);
-    boolean isBoxedTypeOrString = context.getTypeUtils().isBoxedTypeOrString(typeMirror);
 
-    if (isBoxedTypeOrString
+    ClassOrInterfaceType type = new ClassOrInterfaceType();
+    if (context.getTypeUtils().isBoxedTypeOrString(typeMirror)
         || MoreTypes.asTypeElement(typeMirror).getKind().equals(ElementKind.ENUM)) {
       cu.addImport(BoxedTypeCollectionJsonSerializer.class);
       type.setName(BoxedTypeCollectionJsonSerializer.class.getSimpleName());
@@ -115,52 +75,13 @@ public class CollectionsFieldDefinition extends FieldDefinition {
       cu.addImport(CollectionJsonSerializer.class);
       type.setName(CollectionJsonSerializer.class.getSimpleName());
     }
-
     type.setTypeArguments(new ClassOrInterfaceType().setName(typeMirror.toString()));
-    ObjectCreationExpr deserializerCreationExpr = new ObjectCreationExpr();
-    deserializerCreationExpr.setType(type);
-    type.setTypeArguments(new ClassOrInterfaceType().setName(typeMirror.toString()));
-    serializerCreationExpr.setType(type);
 
-    Expression ser;
-    if (context.getTypeRegistry().has(typeMirror)) {
-      ser =
-          new ObjectCreationExpr()
-              .setType(
-                  new ClassOrInterfaceType()
-                      .setName(
-                          context
-                              .getTypeRegistry()
-                              .getSerializer(typeMirror)
-                              .getQualifiedName()
-                              .toString()));
+    Expression ser = getElementSerializer(typeMirror, field, cu);
+    ObjectCreationExpr creation = new ObjectCreationExpr().setType(type).addArgument(ser);
 
-    } else if (context.getTypeUtils().isJsonbTypeSerializer(field.getVariableElement())) {
-      ser =
-          new JsonbTypeSerFieldDefinition(typeMirror, context)
-              .getFieldSerializerCreationExpr(field, cu);
-    } else if (MoreTypes.asTypeElement(typeMirror).getAnnotation(JsonbTypeInfo.class) != null) {
-      ser =
-          new JsonbTypeInfoDefinition(
-                  MoreTypes.asTypeElement(typeMirror).getAnnotation(JsonbTypeInfo.class),
-                  typeMirror,
-                  context)
-              .getSerializerCreationExpr(cu);
-    } else if (MoreTypes.asTypeElement(typeMirror).getKind().equals(ElementKind.ENUM)) {
-      ser = new EnumBeanFieldDefinition(typeMirror, context).getSerializerCreationExpr(cu);
-    } else {
-      ser =
-          new ObjectCreationExpr()
-              .setType(
-                  new ClassOrInterfaceType()
-                      .setName(
-                          context
-                              .getTypeUtils()
-                              .getJsonSerializerImplQualifiedName(
-                                  MoreTypes.asTypeElement(typeMirror))));
-    }
     return new ExpressionStmt(
-        new MethodCallExpr(serializerCreationExpr.addArgument(ser), "serialize")
+        new MethodCallExpr(shareIfElementShared(cu, creation, ser), "serialize")
             .addArgument(
                 new MethodCallExpr(
                     new NameExpr("bean"), field.getGetter().getSimpleName().toString()))

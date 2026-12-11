@@ -35,7 +35,8 @@ public class BoxedTypeCollectionJsonSerializer<T> extends JsonSerializer<Collect
       String property,
       JsonGenerator generator,
       SerializationContext ctx) {
-    if (collection != null && !collection.isEmpty()) {
+    // an empty collection is written as [], as JSON-B does
+    if (collection != null) {
       JsonGenerator builder = generator.writeStartArray(property);
       for (T obj : collection) {
         serializer.serialize(obj, builder, ctx);

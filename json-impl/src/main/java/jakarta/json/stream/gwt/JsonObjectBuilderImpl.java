@@ -54,7 +54,7 @@ public class JsonObjectBuilderImpl implements JsonObjectBuilder {
   @Override
   public JsonObjectBuilder add(String name, BigInteger value) {
     if (value != null) {
-      object.set(name, value.toString());
+      object.set(name, value.doubleValue());
     }
     return this;
   }
@@ -62,7 +62,7 @@ public class JsonObjectBuilderImpl implements JsonObjectBuilder {
   @Override
   public JsonObjectBuilder add(String name, BigDecimal value) {
     if (value != null) {
-      object.set(name, value.toString());
+      object.set(name, value.doubleValue());
     }
     return this;
   }

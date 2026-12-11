@@ -45,7 +45,7 @@ public class UserTest extends GWTTestCase {
         });
 
     assertEquals(
-        "{\"_name\":\"John\",\"_secondName\":\"Doe\",\"__email\":\"any@one.com\",\"values\":[1,2,3],\"FRIENDS\":[\"John\",\"Jane\"],\"PROJECTS\":[\"Project\"]}",
+        "{\"FRIENDS\":[\"John\",\"Jane\"],\"PROJECTS\":[\"Project\"],\"__email\":\"any@one.com\",\"_name\":\"John\",\"_secondName\":\"Doe\",\"values\":[1,2,3]}",
         mapper.toJSON(tested));
 
     assertEquals(tested, mapper.fromJSON(mapper.toJSON(tested)));

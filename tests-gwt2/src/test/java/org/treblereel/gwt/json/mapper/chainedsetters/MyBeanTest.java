@@ -35,7 +35,7 @@ public class MyBeanTest extends GWTTestCase {
 
     String json = MyBean_JsonMapperImpl.INSTANCE.toJSON(bean);
     assertEquals(
-        "{\"name\":\"name\",\"type\":1,\"description\":\"description\",\"tags\":[\"tag1\",\"tag2\"]}",
+        "{\"description\":\"description\",\"name\":\"name\",\"tags\":[\"tag1\",\"tag2\"],\"type\":1}",
         json);
     assertEquals(bean, MyBean_JsonMapperImpl.INSTANCE.fromJSON(json));
   }

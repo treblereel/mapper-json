@@ -29,7 +29,6 @@ import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.google.auto.common.MoreTypes;
 import jakarta.json.bind.annotation.JsonbTypeInfo;
 import javax.lang.model.element.ElementKind;
-import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.TypeMirror;
 import org.treblereel.gwt.json.mapper.apt.context.GenerationContext;
@@ -44,75 +43,33 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
   }
 
   @Override
-  public Statement getFieldDeserializer(PropertyDefinition field, CompilationUnit cu) {
+  public Expression getValueDeserializer(PropertyDefinition field, CompilationUnit cu) {
     cu.addImport(ArrayJsonDeserializer.ArrayCreator.class);
     cu.addImport(ArrayJsonDeserializer.class);
 
     ArrayType arrayType = (ArrayType) property;
 
     if (arrayType.getComponentType().getKind().isPrimitive()) {
-      return generatePrimitiveArrayDeserCall(field, arrayType);
+      return generatePrimitiveArrayDeserCall(field, arrayType, cu);
     }
 
-    Expression deser;
-    if (context.getTypeRegistry().has(arrayType.getComponentType())) {
-      deser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeRegistry()
-                      .getDeserializer(arrayType.getComponentType().toString())
-                      .getQualifiedName()
-                      .toString());
-    } else if (context.getTypeUtils().isJsonbTypeSerializer(field.getVariableElement())) {
-      deser =
-          new JsonbTypeSerFieldDefinition(arrayType.getComponentType(), context)
-              .getFieldDeserializerCreationExpr(field, cu);
-    } else if (MoreTypes.asTypeElement(arrayType.getComponentType())
-            .getAnnotation(JsonbTypeInfo.class)
-        != null) {
-      deser =
-          new JsonbTypeInfoDefinition(
-                  MoreTypes.asTypeElement(arrayType.getComponentType())
-                      .getAnnotation(JsonbTypeInfo.class),
-                  arrayType.getComponentType(),
-                  context)
-              .getDeserializerCreationExpr(arrayType.getComponentType(), cu);
-    } else if (MoreTypes.asTypeElement(arrayType.getComponentType())
-        .getKind()
-        .equals(ElementKind.ENUM)) {
-      deser =
-          new EnumBeanFieldDefinition(arrayType.getComponentType(), context)
-              .getDeserializerCreationExpr(cu);
-    } else {
-      deser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeUtils()
-                      .getJsonDeserializerImplQualifiedName(
-                          MoreTypes.asTypeElement(arrayType.getComponentType()), cu));
-    }
+    TypeMirror componentType = arrayType.getComponentType();
+    Expression deser = getElementDeserializer(componentType, field, cu);
 
-    ObjectCreationExpr arrayJsonDeserializer = new ObjectCreationExpr();
     ClassOrInterfaceType type = new ClassOrInterfaceType();
     type.setName(ArrayJsonDeserializer.class.getSimpleName());
-    type.setTypeArguments(
-        new ClassOrInterfaceType().setName(arrayType.getComponentType().toString()));
-    arrayJsonDeserializer.setType(type);
+    type.setTypeArguments(new ClassOrInterfaceType().setName(componentType.toString()));
+    ObjectCreationExpr creation =
+        new ObjectCreationExpr()
+            .setType(type)
+            .addArgument(deser)
+            .addArgument(createArrayCreatorCall(componentType));
 
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new MethodCallExpr(
-                        arrayJsonDeserializer
-                            .addArgument(deser)
-                            .addArgument(createArrayCreatorCall(arrayType.getComponentType())),
-                        "deserialize")
-                    .addArgument(
-                        new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
-                            .addArgument(new StringLiteralExpr(field.getName())))
-                    .addArgument(new NameExpr("ctx"))));
+    return new MethodCallExpr(shareIfElementShared(cu, creation, deser), "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
+                .addArgument(new StringLiteralExpr(field.getName())))
+        .addArgument(new NameExpr("ctx"));
   }
 
   private Expression createArrayCreatorCall(TypeMirror array) {
@@ -127,20 +84,13 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
             new NameExpr(context.getProcessingEnv().getTypeUtils().erasure(array) + "[]::new"));
   }
 
-  private ExpressionStmt generatePrimitiveArrayDeserCall(
-      PropertyDefinition field, ArrayType array) {
-    TypeElement deser = context.getTypeRegistry().getDeserializer(array.toString());
-
-    return new ExpressionStmt(
-        new MethodCallExpr(new NameExpr("bean"), field.getSetter().getSimpleName().toString())
-            .addArgument(
-                new MethodCallExpr(
-                        new ObjectCreationExpr().setType(deser.getQualifiedName().toString()),
-                        "deserialize")
-                    .addArgument(
-                        new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
-                            .addArgument(new StringLiteralExpr(field.getName())))
-                    .addArgument(new NameExpr("ctx"))));
+  private Expression generatePrimitiveArrayDeserCall(
+      PropertyDefinition field, ArrayType array, CompilationUnit cu) {
+    return new MethodCallExpr(getBuiltInDeserializer(array.toString(), cu), "deserialize")
+        .addArgument(
+            new MethodCallExpr(new NameExpr("jsonObject"), "getJsonArray")
+                .addArgument(new StringLiteralExpr(field.getName())))
+        .addArgument(new NameExpr("ctx"));
   }
 
   @Override
@@ -151,64 +101,29 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
     ArrayType arrayType = (ArrayType) property;
 
     if (arrayType.getComponentType().getKind().isPrimitive()) {
-      return generatePrimitiveArraySerCall(field, arrayType);
+      return generatePrimitiveArraySerCall(field, arrayType, cu);
     }
 
-    ObjectCreationExpr arrayJsonSerializer = new ObjectCreationExpr();
+    TypeMirror componentType = arrayType.getComponentType();
+    // simple types and enums are written as values, the rest as objects
+    boolean values =
+        context.getTypeRegistry().has(componentType)
+            || (!context.getTypeUtils().isJsonbTypeSerializer(field.getVariableElement())
+                && MoreTypes.asTypeElement(componentType).getAnnotation(JsonbTypeInfo.class) == null
+                && MoreTypes.asTypeElement(componentType).getKind().equals(ElementKind.ENUM));
+
     ClassOrInterfaceType type = new ClassOrInterfaceType();
+    type.setName(
+        values
+            ? ArrayJsonSerializer.class.getSimpleName()
+            : ArrayBeanJsonSerializer.class.getSimpleName());
+    type.setTypeArguments(new ClassOrInterfaceType().setName(componentType.toString()));
 
-    Expression ser;
-    if (context.getTypeRegistry().has(arrayType.getComponentType())) {
-      type.setName(ArrayJsonSerializer.class.getSimpleName());
-      ser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeRegistry()
-                      .getSerializer(arrayType.getComponentType().toString())
-                      .getQualifiedName()
-                      .toString());
-    } else if (context.getTypeUtils().isJsonbTypeSerializer(field.getVariableElement())) {
-      type.setName(ArrayBeanJsonSerializer.class.getSimpleName());
-      ser =
-          new JsonbTypeSerFieldDefinition(arrayType.getComponentType(), context)
-              .getFieldSerializerCreationExpr(field, cu);
-    } else if (MoreTypes.asTypeElement(arrayType.getComponentType())
-            .getAnnotation(JsonbTypeInfo.class)
-        != null) {
-      type.setName(ArrayBeanJsonSerializer.class.getSimpleName());
-      ser =
-          new JsonbTypeInfoDefinition(
-                  MoreTypes.asTypeElement(arrayType.getComponentType())
-                      .getAnnotation(JsonbTypeInfo.class),
-                  arrayType.getComponentType(),
-                  context)
-              .getSerializerCreationExpr(cu);
-    } else if (MoreTypes.asTypeElement(arrayType.getComponentType())
-        .getKind()
-        .equals(ElementKind.ENUM)) {
-      cu.addImport(ArrayJsonSerializer.class);
-      type.setName(ArrayJsonSerializer.class.getSimpleName());
-      ser =
-          new EnumBeanFieldDefinition(arrayType.getComponentType(), context)
-              .getSerializerCreationExpr(cu);
-    } else {
-      type.setName(ArrayBeanJsonSerializer.class.getSimpleName());
-      ser =
-          new ObjectCreationExpr()
-              .setType(
-                  context
-                      .getTypeUtils()
-                      .getJsonSerializerImplQualifiedName(
-                          MoreTypes.asTypeElement(arrayType.getComponentType())));
-    }
-
-    type.setTypeArguments(
-        new ClassOrInterfaceType().setName(arrayType.getComponentType().toString()));
-    arrayJsonSerializer.setType(type);
+    Expression ser = getElementSerializer(componentType, field, cu);
+    ObjectCreationExpr creation = new ObjectCreationExpr().setType(type).addArgument(ser);
 
     return new ExpressionStmt(
-        new MethodCallExpr(arrayJsonSerializer.addArgument(ser), "serialize")
+        new MethodCallExpr(shareIfElementShared(cu, creation, ser), "serialize")
             .addArgument(
                 new MethodCallExpr(
                     new NameExpr("bean"), field.getGetter().getSimpleName().toString()))
@@ -217,12 +132,10 @@ public class ArrayBeanFieldDefinition extends FieldDefinition {
             .addArgument(new NameExpr("ctx")));
   }
 
-  private Statement generatePrimitiveArraySerCall(PropertyDefinition field, ArrayType array) {
-    TypeElement ser = context.getTypeRegistry().getSerializer(array.toString());
-
+  private Statement generatePrimitiveArraySerCall(
+      PropertyDefinition field, ArrayType array, CompilationUnit cu) {
     return new ExpressionStmt(
-        new MethodCallExpr(
-                new ObjectCreationExpr().setType(ser.getQualifiedName().toString()), "serialize")
+        new MethodCallExpr(getBuiltInSerializer(array.toString(), cu), "serialize")
             .addArgument(
                 new MethodCallExpr(
                     new NameExpr("bean"), field.getGetter().getSimpleName().toString()))

@@ -34,7 +34,7 @@ public class InnerClassTest {
     assertEquals("{}", mapper.toJSON(tested));
     tested.setTestEnum(TestEnum.two);
     tested.setType("test");
-    assertEquals("{\"type\":\"test\",\"testEnum\":\"two\"}", mapper.toJSON(tested));
+    assertEquals("{\"testEnum\":\"two\",\"type\":\"test\"}", mapper.toJSON(tested));
   }
 
   @JSONMapper

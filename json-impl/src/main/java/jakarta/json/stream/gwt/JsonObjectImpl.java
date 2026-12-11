@@ -28,6 +28,7 @@ import jakarta.json.JsonStringImpl;
 import jakarta.json.JsonValue;
 import jakarta.json.bind.JsonbException;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -202,8 +203,9 @@ public class JsonObjectImpl implements JsonObject {
 
   @Override
   public Set<String> keySet() {
+    // keep the order of the properties, e.g. for a LinkedHashMap
     return JsObject.keys(Js.uncheckedCast(__holder__)).asList().stream()
-        .collect(Collectors.toSet());
+        .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   @Override
