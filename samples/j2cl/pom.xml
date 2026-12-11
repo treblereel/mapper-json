@@ -6,7 +6,7 @@
   <groupId>org.treblereel.gwt.json.demo.j2cl</groupId>
   <artifactId>demo</artifactId>
   <packaging>war</packaging>
-  <version>0.13</version>
+  <version>9999-SNAPSHOT</version>
 
   <properties>
     <webappdir>${project.build.directory}/webapp</webappdir>
